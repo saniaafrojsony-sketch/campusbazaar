@@ -780,10 +780,10 @@ app.patch("/api/admin/settings", requireAdmin, async (req, res) => {
   }
 });
 
-// ---------- Feature: Live Stall Sales & Leaderboard ----------
-app.use("/api/fairs", require("./routes/stall-leaderboard"));
-app.get("/fairs/leaderboard", (_req, res) => {
-  res.sendFile(path.join(__dirname, "public", "stall-leaderboard.html"));
+// ---------- Feature: Reports, Disputes & Auto-Blocking ----------
+app.use("/api/disputes", require("./routes/disputes-autoblock"));
+app.get("/disputes", (_req, res) => {
+  res.sendFile(path.join(__dirname, "public", "disputes-autoblock.html"));
 });
 
 // ---------- Health check ----------

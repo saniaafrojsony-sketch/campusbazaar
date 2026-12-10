@@ -8,16 +8,21 @@ datasource db {
 }
 
 model User {
-  id            Int           @id @default(autoincrement())
-  name          String
-  email         String        @unique
-  passwordHash  String
-  role          String        @default("STUDENT")
-  createdAt     DateTime      @default(now())
-  updatedAt     DateTime      @updatedAt
-  foodListings  FoodListing[]
-  bookListings  BookListing[]
-  managedStalls FairStall[]   @relation("ClubRepStalls")
+  id                Int             @id @default(autoincrement())
+  name              String
+  email             String          @unique
+  passwordHash      String
+  role              String          @default("STUDENT")
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+  foodListings      FoodListing[]
+  bookListings      BookListing[]
+  isSuspended       Boolean         @default(false)
+  suspendedReason   String?
+  blockedUntil      DateTime?
+  missedPickupCount Int             @default(0)
+  reportsFiled      DisputeReport[] @relation("ReporterReports")
+  reportsReceived   DisputeReport[] @relation("SellerReports")
 }
 
 // One row (id=1) holds the limits the admin controls.
@@ -30,7 +35,9 @@ model PlatformSetting {
   likeNewFactor          Float    @default(0.75)
   goodFactor             Float    @default(0.6)
   fairFactor             Float    @default(0.4)
-  platformFeePercent     Float    @default(5.0)
+  sellerReportLimit      Int      @default(3)
+  buyerNoShowLimit       Int      @default(3)
+  buyerBlockDays         Int      @default(7)
   updatedAt              DateTime @updatedAt
 }
 
@@ -96,32 +103,50 @@ model PriceChange {
   @@index([bookListingId])
 }
 
-// ---------- Feature: Live Stall Sales & Leaderboard ----------
-model FairStall {
-  id        Int         @id @default(autoincrement())
-  fairName  String      @default("Campus Club Fair")
-  clubName  String
-  stallCode String      @unique
-  repId     Int
-  rep       User        @relation("ClubRepStalls", fields: [repId], references: [id], onDelete: Cascade)
-  status    String      @default("ACTIVE")
-  createdAt DateTime    @default(now())
-  updatedAt DateTime    @updatedAt
-  sales     StallSale[]
+// ---------- Feature: Reports, Dispute Handling & Auto-Blocking ----------
+model DisputeReport {
+  id              Int       @id @default(autoincrement())
+  orderRef        String
+  orderType       String    @default("FOOD")
+  orderAmount     Float
+  pickupAt        DateTime
+  reporterId      Int
+  reporter        User      @relation("ReporterReports", fields: [reporterId], references: [id], onDelete: Cascade)
+  sellerId        Int
+  seller          User      @relation("SellerReports", fields: [sellerId], references: [id], onDelete: Cascade)
+  reason          String
+  description     String
+  photoUrl        String?
+  sellerReply     String?
+  sellerRepliedAt DateTime?
+  status          String    @default("OPEN")
+  adminNote       String?
+  resolvedAt      DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 
-  @@index([repId])
+  @@index([reporterId])
+  @@index([sellerId])
+  @@index([status])
 }
 
-model StallSale {
-  id          Int       @id @default(autoincrement())
-  stallId     Int
-  stall       FairStall @relation(fields: [stallId], references: [id], onDelete: Cascade)
-  itemName    String
-  quantity    Int       @default(1)
-  unitPrice   Float
-  totalAmount Float
-  recordedBy  Int
-  recordedAt  DateTime  @default(now())
+model NoShowLog {
+  id         Int      @id @default(autoincrement())
+  studentId  Int
+  orderRef   String
+  recordedBy Int
+  recordedAt DateTime @default(now())
 
-  @@index([stallId])
+  @@index([studentId])
+}
+
+model NotificationLog {
+  id      Int      @id @default(autoincrement())
+  userId  Int
+  emailTo String
+  subject String
+  body    String
+  sentAt  DateTime @default(now())
+
+  @@index([userId])
 }
