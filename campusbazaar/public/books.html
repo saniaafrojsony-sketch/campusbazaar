@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CampusBazaar – Books and items</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <strong class="brand">CampusBazaar</strong>
+      <span class="muted">Books &amp; items</span>
+      <span class="spacer"></span>
+      <a href="/">Home</a>
+      <a href="/seller/books">Sell a book</a>
+      <a href="/portal">Portal</a>
+      <a href="/login">Log in</a>
+    </header>
+
+    <main class="dash">
+      <section class="panel">
+        <h1>Second-hand books and items</h1>
+        <p class="muted">
+          Search by course code or title. Prices drop every week until the
+          seller's floor price, so an unsold book gets cheaper over time.
+        </p>
+
+        <form id="filter-form" class="form-grid">
+          <label>
+            Search title
+            <input
+              name="q"
+              type="search"
+              placeholder="Algorithms, physics notes..."
+            />
+          </label>
+
+          <label>
+            Course code
+            <input name="courseCode" type="text" placeholder="CSE471" />
+          </label>
+
+          <label>
+            Condition
+            <select name="condition">
+              <option value="">Any condition</option>
+              <option value="LIKE_NEW">Like new</option>
+              <option value="GOOD">Good</option>
+              <option value="FAIR">Fair</option>
+            </select>
+          </label>
+
+          <label>
+            Type
+            <select name="type">
+              <option value="">Books and items</option>
+              <option value="BOOK">Books only</option>
+              <option value="OTHER">Other items</option>
+            </select>
+          </label>
+
+          <div class="span-2 form-actions">
+            <button type="submit">Apply filters</button>
+            <button type="button" id="reset-btn" class="secondary">
+              Reset
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <section class="panel">
+        <h2>Open listings</h2>
+        <p id="result-count" class="muted"></p>
+        <p id="empty" class="muted hidden">
+          No listings match your search yet. Try another course code.
+        </p>
+        <div id="books-list" class="listing-grid"></div>
+      </section>
+    </main>
+
+    <script src="/books.js"></script>
+  </body>
+</html>
