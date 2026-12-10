@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CampusBazaar – Admin settings</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <strong class="brand">CampusBazaar</strong>
+      <span class="muted">Admin settings</span>
+      <span class="spacer"></span>
+      <span id="who" class="muted"></span>
+      <a href="/portal">Portal</a>
+      <button id="logout-btn" class="secondary small" type="button">
+        Log out
+      </button>
+    </header>
+
+    <main class="dash">
+      <p id="message" class="message hidden"></p>
+
+      <section id="not-admin" class="panel hidden">
+        <h2>Admin access only</h2>
+        <p>You are logged in, but this page is for the admin account.</p>
+        <a class="button" href="/login">Log in as the admin</a>
+      </section>
+
+      <section id="settings-panel" class="panel hidden">
+        <h2>Platform settings</h2>
+        <p class="muted">
+          Changes apply to new listings only. Listings that already exist keep
+          their price.
+        </p>
+
+        <form id="settings-form" class="form-grid">
+          <label>
+            Minimum food price (BDT)
+            <input
+              name="minFoodPrice"
+              type="number"
+              min="1"
+              max="100000"
+              step="1"
+              required
+            />
+          </label>
+
+          <label>
+            Maximum food price (BDT)
+            <input
+              name="maxFoodPrice"
+              type="number"
+              min="1"
+              max="100000"
+              step="1"
+              required
+            />
+          </label>
+
+          <label>
+            Weekly book price drop (%)
+            <input
+              name="weeklyPriceDropPercent"
+              type="number"
+              min="0"
+              max="100"
+              step="0.5"
+              required
+            />
+          </label>
+
+          <label>
+            Like New condition factor
+            <input
+              name="likeNewFactor"
+              type="number"
+              min="0.05"
+              max="1"
+              step="0.01"
+              required
+            />
+          </label>
+
+          <label>
+            Good condition factor
+            <input
+              name="goodFactor"
+              type="number"
+              min="0.05"
+              max="1"
+              step="0.01"
+              required
+            />
+          </label>
+
+          <label>
+            Fair condition factor
+            <input
+              name="fairFactor"
+              type="number"
+              min="0.05"
+              max="1"
+              step="0.01"
+              required
+            />
+          </label>
+
+          <div class="span-2 form-actions">
+            <button type="submit" id="save-btn">Save settings</button>
+          </div>
+        </form>
+      </section>
+    </main>
+
+    <script src="/admin-settings.js"></script>
+  </body>
+</html>

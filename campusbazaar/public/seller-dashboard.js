@@ -330,6 +330,23 @@ document.getElementById("logout-btn").addEventListener("click", async () => {
   location.href = "/login";
 });
 
+// The admin sets the allowed price range. Keep the form hints in sync.
+async function applyPriceLimits() {
+  try {
+    const data = await api("/api/settings");
+    fields.price.min = data.settings.minFoodPrice;
+    fields.price.max = data.settings.maxFoodPrice;
+    fields.price.title =
+      "Between " +
+      data.settings.minFoodPrice +
+      " and " +
+      data.settings.maxFoodPrice +
+      " BDT";
+  } catch (error) {
+    // The server still checks the price, so this is safe to ignore.
+  }
+}
+
 // ---------- Start ----------
 
 (async () => {
@@ -351,6 +368,7 @@ document.getElementById("logout-btn").addEventListener("click", async () => {
 
     dashBody.classList.remove("hidden");
     resetForm();
+    await applyPriceLimits();
     await loadFoods();
   } catch (error) {
     if (error.status === 401) {

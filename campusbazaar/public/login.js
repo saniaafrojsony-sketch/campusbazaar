@@ -33,12 +33,21 @@ async function api(url, options = {}) {
 
 function showLoggedIn(user) {
   document.getElementById("who").textContent = user.name + " (" + user.email + ")";
-  document.getElementById("role").textContent =
-    user.role === "SELLER" ? "Food seller account" : "Student account";
+
+  const roleNames = {
+    STUDENT: "Student account",
+    SELLER: "Food seller account",
+    ADMIN: "Admin account",
+  };
+  document.getElementById("role").textContent = roleNames[user.role] || user.role;
 
   document
     .getElementById("dashboard-link")
     .classList.toggle("hidden", user.role !== "SELLER");
+
+  document
+    .getElementById("admin-link")
+    .classList.toggle("hidden", user.role !== "ADMIN");
 
   loggedInBox.classList.remove("hidden");
   authForms.classList.add("hidden");

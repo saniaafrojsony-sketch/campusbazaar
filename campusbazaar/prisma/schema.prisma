@@ -18,6 +18,19 @@ model User {
   foodListings FoodListing[]
 }
 
+// One row (id = 1) holds the limits the admin controls.
+// The server falls back to the same defaults if this row does not exist yet.
+model PlatformSetting {
+  id                     Int      @id @default(1)
+  minFoodPrice           Float    @default(20)
+  maxFoodPrice           Float    @default(500)
+  weeklyPriceDropPercent Float    @default(10)
+  likeNewFactor          Float    @default(0.75)
+  goodFactor             Float    @default(0.6)
+  fairFactor             Float    @default(0.4)
+  updatedAt              DateTime @updatedAt
+}
+
 model FoodListing {
   id           Int      @id @default(autoincrement())
   sellerId     Int
