@@ -8,18 +8,19 @@ datasource db {
 }
 
 model User {
-  id           Int           @id @default(autoincrement())
-  name         String
-  email        String        @unique
-  passwordHash String
-  role         String        @default("STUDENT")
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
-  foodListings FoodListing[]
-  bookListings BookListing[]
+  id            Int           @id @default(autoincrement())
+  name          String
+  email         String        @unique
+  passwordHash  String
+  role          String        @default("STUDENT")
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  foodListings  FoodListing[]
+  bookListings  BookListing[]
+  managedStalls FairStall[]   @relation("ClubRepStalls")
 }
 
-// One row (id = 1) holds the limits the admin controls.
+// One row (id=1) holds the limits the admin controls.
 // The server falls back to the same defaults if this row does not exist yet.
 model PlatformSetting {
   id                     Int      @id @default(1)
@@ -29,6 +30,7 @@ model PlatformSetting {
   likeNewFactor          Float    @default(0.75)
   goodFactor             Float    @default(0.6)
   fairFactor             Float    @default(0.4)
+  platformFeePercent     Float    @default(5.0)
   updatedAt              DateTime @updatedAt
 }
 
@@ -36,21 +38,17 @@ model FoodListing {
   id           Int      @id @default(autoincrement())
   sellerId     Int
   seller       User     @relation(fields: [sellerId], references: [id], onDelete: Cascade)
-
   name         String
   photoUrl     String?
   price        Float
   quantityCap  Int
   quantityLeft Int
-
   allergens    String?
   isHalal      Boolean  @default(false)
   isVeg        Boolean  @default(false)
-
   orderCutoff  DateTime
   pickupStart  DateTime
   pickupEnd    DateTime
-
   status       String   @default("OPEN")
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
@@ -62,29 +60,24 @@ model FoodListing {
 // current price drops by the admin-set percentage every week until it reaches
 // that floor. Every drop is saved in PriceChange so buyers can see the history.
 model BookListing {
-  id                Int      @id @default(autoincrement())
+  id                Int           @id @default(autoincrement())
   sellerId          Int
-  seller            User     @relation(fields: [sellerId], references: [id], onDelete: Cascade)
-
-  itemType          String   @default("BOOK") // BOOK or OTHER
+  seller            User          @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+  itemType          String        @default("BOOK") // BOOK or OTHER
   title             String
   photoUrl          String?
   courseCode        String? // e.g. CSE471, optional
   condition         String // LIKE_NEW, GOOD or FAIR
-
   originalPrice     Float
   suggestedPrice    Float
   askingPrice       Float
   currentPrice      Float
   floorPrice        Float
-
-  weeklyDropPercent Float    @default(10)
+  weeklyDropPercent Float         @default(10)
   nextPriceDropAt   DateTime?
-
-  status            String   @default("OPEN")
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
-
+  status            String        @default("OPEN")
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
   priceChanges      PriceChange[]
 
   @@index([sellerId])
@@ -101,4 +94,34 @@ model PriceChange {
   changedAt     DateTime    @default(now())
 
   @@index([bookListingId])
+}
+
+// ---------- Feature: Live Stall Sales & Leaderboard ----------
+model FairStall {
+  id        Int         @id @default(autoincrement())
+  fairName  String      @default("Campus Club Fair")
+  clubName  String
+  stallCode String      @unique
+  repId     Int
+  rep       User        @relation("ClubRepStalls", fields: [repId], references: [id], onDelete: Cascade)
+  status    String      @default("ACTIVE")
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+  sales     StallSale[]
+
+  @@index([repId])
+}
+
+model StallSale {
+  id          Int       @id @default(autoincrement())
+  stallId     Int
+  stall       FairStall @relation(fields: [stallId], references: [id], onDelete: Cascade)
+  itemName    String
+  quantity    Int       @default(1)
+  unitPrice   Float
+  totalAmount Float
+  recordedBy  Int
+  recordedAt  DateTime  @default(now())
+
+  @@index([stallId])
 }
