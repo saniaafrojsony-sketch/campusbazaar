@@ -847,7 +847,10 @@ app.patch("/api/admin/settings", requireAdmin, async (req, res) => {
     res.status(500).json({ error: "Could not save the settings." });
   }
 });
-
+const { router: f1Router } = require("./routes/f1-features");
+app.use("/api/f1", f1Router);
+app.get("/f1/fairs", (_req, res) => res.sendFile(path.join(__dirname, "public", "f1-fairs.html")));
+app.get("/f1/disputes", (_req, res) => res.sendFile(path.join(__dirname, "public", "f1-disputes.html")));
 // ---------- Health check ----------
 
 app.get("/api/health", (_req, res) => {
