@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CampusBazaar – Seller dashboard</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <strong class="brand">CampusBazaar</strong>
+      <span class="muted">Seller dashboard</span>
+      <span class="spacer"></span>
+      <span id="who" class="muted"></span>
+      <a href="/portal">Portal</a>
+      <button id="logout-btn" class="secondary small" type="button">
+        Log out
+      </button>
+    </header>
+
+    <main class="dash">
+      <p id="message" class="message hidden"></p>
+
+      <section id="not-seller" class="panel hidden">
+        <h2>Seller access only</h2>
+        <p>You are logged in, but this dashboard is for seller accounts.</p>
+        <a class="button" href="/login">Log in as a seller</a>
+      </section>
+
+      <div id="dash-body" class="hidden">
+        <section class="panel">
+          <h2 id="form-title">Create a food listing</h2>
+
+          <form id="listing-form" class="form-grid">
+            <label class="span-2">
+              Food name
+              <input
+                name="name"
+                type="text"
+                maxlength="80"
+                placeholder="Chicken biryani"
+                required
+              />
+            </label>
+
+            <label class="span-2">
+              Photo URL (optional)
+              <input
+                name="photoUrl"
+                type="url"
+                placeholder="https://example.com/biryani.jpg"
+              />
+            </label>
+
+            <label>
+              Price (BDT)
+              <input
+                name="price"
+                type="number"
+                min="20"
+                max="500"
+                step="1"
+                required
+              />
+            </label>
+
+            <label>
+              Quantity cap
+              <input
+                name="quantityCap"
+                type="number"
+                min="1"
+                max="500"
+                step="1"
+                value="10"
+                required
+              />
+            </label>
+
+            <label class="span-2">
+              Allergens (optional)
+              <input
+                name="allergens"
+                type="text"
+                maxlength="200"
+                placeholder="peanuts, dairy, gluten"
+              />
+            </label>
+
+            <div class="span-2 check-row">
+              <label class="inline">
+                <input name="isHalal" type="checkbox" />
+                Halal
+              </label>
+              <label class="inline">
+                <input name="isVeg" type="checkbox" />
+                Vegetarian
+              </label>
+            </div>
+
+            <label class="span-2">
+              Order cutoff
+              <input name="orderCutoff" type="datetime-local" required />
+            </label>
+
+            <label>
+              Pickup start
+              <input name="pickupStart" type="datetime-local" required />
+            </label>
+
+            <label>
+              Pickup end
+              <input name="pickupEnd" type="datetime-local" required />
+            </label>
+
+            <div class="span-2 form-actions">
+              <button type="submit" id="submit-btn">Create listing</button>
+              <button
+                type="button"
+                id="cancel-edit"
+                class="secondary hidden"
+              >
+                Cancel edit
+              </button>
+            </div>
+          </form>
+        </section>
+
+        <section class="panel">
+          <h2>Active listings</h2>
+          <p id="empty-active" class="muted hidden">
+            No active listings yet. Create one above.
+          </p>
+          <div id="active-list" class="listing-grid"></div>
+        </section>
+
+        <section class="panel">
+          <h2>History</h2>
+          <p class="muted">
+            Listings move here after the cutoff passes, they sell out, or you
+            close them.
+          </p>
+          <p id="empty-history" class="muted hidden">No closed listings yet.</p>
+          <div id="history-list" class="listing-grid"></div>
+        </section>
+      </div>
+    </main>
+
+    <script src="/seller-dashboard.js"></script>
+  </body>
+</html>

@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CampusBazaar – Log in</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body class="auth-page">
+    <main class="auth-card">
+      <h1>CampusBazaar</h1>
+      <p class="subtitle">Log in or create an account.</p>
+
+      <!-- Shown when someone is already logged in -->
+      <div id="logged-in" class="hidden">
+        <p>You are logged in as <strong id="who"></strong>.</p>
+        <p class="role" id="role"></p>
+        <a id="dashboard-link" class="button hidden" href="/seller/dashboard">
+          Seller dashboard
+        </a>
+        <a class="button" href="/portal">Go to portal</a>
+        <button id="logout-btn" class="secondary" type="button">Log out</button>
+      </div>
+
+      <!-- Login and register forms -->
+      <div id="auth-forms">
+        <div class="tabs">
+          <button type="button" class="tab active" data-form="login-form">
+            Log in
+          </button>
+          <button type="button" class="tab" data-form="register-form">
+            Register
+          </button>
+        </div>
+
+        <form id="login-form" class="auth-form">
+          <label>
+            Email
+            <input
+              name="email"
+              type="email"
+              autocomplete="email"
+              required
+            />
+          </label>
+          <label>
+            Password
+            <input
+              name="password"
+              type="password"
+              autocomplete="current-password"
+              required
+            />
+          </label>
+          <button type="submit">Log in</button>
+        </form>
+
+        <form id="register-form" class="auth-form hidden">
+          <label>
+            Name
+            <input name="name" type="text" autocomplete="name" required />
+          </label>
+          <label>
+            Email
+            <input
+              name="email"
+              type="email"
+              autocomplete="email"
+              required
+            />
+          </label>
+          <label>
+            Password
+            <input
+              name="password"
+              type="password"
+              autocomplete="new-password"
+              minlength="6"
+              required
+            />
+          </label>
+          <label>
+            I am a
+            <select name="role">
+              <option value="STUDENT">Student</option>
+              <option value="SELLER">Food seller</option>
+            </select>
+          </label>
+          <button type="submit">Create account</button>
+        </form>
+      </div>
+
+      <p id="message" class="message hidden"></p>
+    </main>
+
+    <script src="/login.js"></script>
+  </body>
+</html>
