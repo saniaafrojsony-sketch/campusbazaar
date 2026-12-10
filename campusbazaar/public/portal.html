@@ -3,16 +3,64 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>CampusBazaar Portal</title>
+    <title>CampusBazaar – Portal</title>
+    <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
-    <h1>CampusBazaar Portal</h1>
-    <p>The portal is working.</p>
-    <p><a href="/login">Log in / Register</a></p>
-    <p><a href="/books">Browse books and items</a></p>
-    <p><a href="/seller/dashboard">Seller dashboard</a></p>
-    <p><a href="/seller/books">My book listings</a></p>
-    <p><a href="/admin/settings">Admin settings</a></p>
-    <a href="/">Back to site</a>
+    <header class="topbar">
+      <strong class="brand">CampusBazaar</strong>
+      <span class="muted">Portal</span>
+      <span class="spacer"></span>
+      <a href="/">Home</a>
+      <a href="/books">Books</a>
+      <a href="/login">Log in</a>
+    </header>
+
+    <main class="dash">
+      <section class="panel">
+        <h1>CampusBazaar portal</h1>
+        <p class="muted">
+          One place for your account and your selling tools. Log in first so the
+          seller and admin pages know who you are.
+        </p>
+      </section>
+
+      <section class="portal-grid">
+        <a class="portal-card" href="/login">
+          <h3>Account</h3>
+          <p>Log in or create a student or seller account.</p>
+        </a>
+
+        <a class="portal-card" href="/seller/dashboard">
+          <h3>Food dashboard</h3>
+          <p>
+            Post today's menu, edit prices and close food listings early.
+          </p>
+        </a>
+
+        <a class="portal-card" href="/seller/books">
+          <h3>My book listings</h3>
+          <p>
+            List second-hand books and items with weekly automatic price drops.
+          </p>
+        </a>
+
+        <a class="portal-card" href="/books">
+          <h3>Browse books</h3>
+          <p>Search by course code, condition and price. No login needed.</p>
+        </a>
+
+        <a class="portal-card" href="/admin/settings">
+          <h3>Admin settings</h3>
+          <p>
+            Set food price limits, condition factors and the weekly price drop.
+          </p>
+        </a>
+      </section>
+
+      <p class="muted">
+        Food browsing and ordering for students is the next feature.
+      </p>
+    </main>
   </body>
 </html>

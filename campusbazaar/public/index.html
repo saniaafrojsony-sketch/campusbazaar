@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CampusBazaar – Campus food and second-hand books</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <strong class="brand">CampusBazaar</strong>
+      <span class="muted">Student marketplace</span>
+      <span class="spacer"></span>
+      <a href="/books">Books</a>
+      <a href="/portal">Portal</a>
+      <a href="/login">Log in</a>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div>
+          <p class="eyebrow">For university students</p>
+          <h1>Buy and sell on campus, without the group-chat chaos.</h1>
+          <p class="lead">
+            Home-cooked food in limited batches, and second-hand books that get
+            cheaper every week while they wait for a buyer.
+          </p>
+          <div class="hero-actions">
+            <a class="button" href="/books">Browse books</a>
+            <a class="button secondary" href="/seller/dashboard">Sell food</a>
+          </div>
+          <p class="muted">
+            New here? <a href="/login">Create an account</a> to start selling.
+          </p>
+        </div>
+
+        <div class="hero-side">
+          <div class="stat-card">
+            <strong>One</strong>
+            <span>place for food and books</span>
+          </div>
+          <div class="stat-card">
+            <strong>Weekly</strong>
+            <span>automatic book price drops</span>
+          </div>
+          <div class="stat-card">
+            <strong>Course</strong>
+            <span>find the exact book for CSE471</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="features">
+        <h2>What you can do</h2>
+        <div class="feature-grid">
+          <article class="feature-card">
+            <h3>Home-cooked food</h3>
+            <p>
+              Sellers post a daily menu with a quantity cap, allergens, halal or
+              veg tags, and a pickup window. Listings close on their own when
+              time runs out or the food is gone.
+            </p>
+            <span class="pill">Live</span>
+          </article>
+
+          <article class="feature-card">
+            <h3>Books and items</h3>
+            <p>
+              Search by course code, condition and price. If a book stays
+              unsold, its price drops by a set percentage each week until it
+              reaches the seller's floor price.
+            </p>
+            <span class="pill">Live</span>
+          </article>
+
+          <article class="feature-card">
+            <h3>Swaps</h3>
+            <p>
+              Post what you have and what you want, and let the system find
+              two-way or three-way swap chains with other students.
+            </p>
+            <span class="pill soon">Coming soon</span>
+          </article>
+
+          <article class="feature-card">
+            <h3>Club fairs</h3>
+            <p>
+              Club representatives book stalls from a calendar, while the admin
+              keeps overlapping bookings and per-club limits under control.
+            </p>
+            <span class="pill soon">Coming soon</span>
+          </article>
+        </div>
+      </section>
+
+      <section class="featured">
+        <div class="section-head">
+          <h2>Fresh book listings</h2>
+          <a href="/books">See all books</a>
+        </div>
+        <p id="featured-empty" class="muted hidden">
+          No books listed yet. Be the first seller.
+        </p>
+        <div id="featured-books" class="listing-grid"></div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      CampusBazaar · Built by students, for students.
+    </footer>
+
+    <script src="/home.js"></script>
+  </body>
+</html>
