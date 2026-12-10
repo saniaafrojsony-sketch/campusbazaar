@@ -1,0 +1,13 @@
+-- CreateTable
+CREATE TABLE "PlatformSetting" (
+    "id" INTEGER NOT NULL DEFAULT 1,
+    "minFoodPrice" DOUBLE PRECISION NOT NULL DEFAULT 20,
+    "maxFoodPrice" DOUBLE PRECISION NOT NULL DEFAULT 500,
+    "weeklyPriceDropPercent" DOUBLE PRECISION NOT NULL DEFAULT 10,
+    "likeNewFactor" DOUBLE PRECISION NOT NULL DEFAULT 0.75,
+    "goodFactor" DOUBLE PRECISION NOT NULL DEFAULT 0.6,
+    "fairFactor" DOUBLE PRECISION NOT NULL DEFAULT 0.4,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "PlatformSetting_pkey" PRIMARY KEY ("id")
+);
