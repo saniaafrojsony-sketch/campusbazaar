@@ -95,6 +95,162 @@ function publicSettings(settings) {
   };
 }
 
+// ---------- Book listing helpers ----------
+
+const BOOK_TYPES = ["BOOK", "OTHER"];
+const BOOK_CONDITIONS = ["LIKE_NEW", "GOOD", "FAIR"];
+
+function roundMoney(value) {
+  return Math.round(value * 100) / 100;
+}
+
+// The admin picks how much of the original price each condition is worth.
+function conditionFactor(condition, settings) {
+  if (condition === "LIKE_NEW") return settings.likeNewFactor;
+  if (condition === "GOOD") return settings.goodFactor;
+  return settings.fairFactor;
+}
+
+function suggestedBookPrice(originalPrice, condition, settings) {
+  return roundMoney(originalPrice * conditionFactor(condition, settings));
+}
+
+// Read and check the book form. Returns { data } or { error }.
+function readBookInput(body, settings) {
+  const title = String(body.title || "").trim();
+  const photoUrl = String(body.photoUrl || "").trim();
+  const itemType = String(body.itemType || "BOOK").toUpperCase();
+  const courseCode = String(body.courseCode || "").trim().toUpperCase();
+  const condition = String(body.condition || "").toUpperCase();
+
+  const originalPrice = Number(body.originalPrice);
+  const askingPrice = Number(body.askingPrice);
+  const floorPrice = Number(body.floorPrice);
+
+  if (title.length < 2 || title.length > 100) {
+    return { error: "Title must be 2 to 100 characters." };
+  }
+
+  if (!BOOK_TYPES.includes(itemType)) {
+    return { error: "Item type must be Book or Other." };
+  }
+
+  if (courseCode && !/^[A-Z0-9 -]{2,20}$/.test(courseCode)) {
+    return {
+      error: "Course code can only use letters, numbers, spaces and hyphens.",
+    };
+  }
+
+  if (!BOOK_CONDITIONS.includes(condition)) {
+    return { error: "Condition must be Like new, Good or Fair." };
+  }
+
+  if (
+    !Number.isFinite(originalPrice) ||
+    originalPrice < 1 ||
+    originalPrice > 100000
+  ) {
+    return { error: "Original price must be between 1 and 100000 BDT." };
+  }
+
+  if (
+    !Number.isFinite(askingPrice) ||
+    askingPrice < 1 ||
+    askingPrice > originalPrice
+  ) {
+    return { error: "Asking price must be between 1 and the original price." };
+  }
+
+  if (
+    !Number.isFinite(floorPrice) ||
+    floorPrice < 1 ||
+    floorPrice > askingPrice
+  ) {
+    return { error: "Floor price must be between 1 and the asking price." };
+  }
+
+  if (photoUrl && !/^https?:\/\//i.test(photoUrl) && !photoUrl.startsWith("/")) {
+    return { error: "Photo URL must start with http:// or https://." };
+  }
+
+  return {
+    data: {
+      title,
+      photoUrl: photoUrl || null,
+      itemType,
+      courseCode: courseCode || null,
+      condition,
+      originalPrice: roundMoney(originalPrice),
+      suggestedPrice: suggestedBookPrice(originalPrice, condition, settings),
+      askingPrice: roundMoney(askingPrice),
+      floorPrice: roundMoney(floorPrice),
+    },
+  };
+}
+
+// Drop the price once for every week that has passed, but never below the
+// floor. Saves each change so the listing keeps a price history.
+async function applyWeeklyDrops(listing) {
+  if (listing.status !== "OPEN" || !listing.nextPriceDropAt) {
+    return listing;
+  }
+
+  const drop = Number(listing.weeklyDropPercent) / 100;
+  if (drop <= 0) {
+    return listing;
+  }
+
+  const now = new Date();
+  let price = listing.currentPrice;
+  let next = new Date(listing.nextPriceDropAt);
+  const changes = [];
+
+  while (next <= now && price > listing.floorPrice) {
+    const newPrice = Math.max(
+      listing.floorPrice,
+      roundMoney(price * (1 - drop))
+    );
+
+    if (newPrice >= price) {
+      break;
+    }
+
+    changes.push({ oldPrice: price, newPrice });
+    price = newPrice;
+    next = new Date(next.getTime() + 7 * 24 * 60 * 60 * 1000);
+  }
+
+  if (changes.length === 0) {
+    return listing;
+  }
+
+  const nextPriceDropAt = price <= listing.floorPrice ? null : next;
+
+  await prisma.$transaction([
+    prisma.bookListing.update({
+      where: { id: listing.id },
+      data: { currentPrice: price, nextPriceDropAt },
+    }),
+    ...changes.map((change) =>
+      prisma.priceChange.create({
+        data: { bookListingId: listing.id, ...change },
+      })
+    ),
+  ]);
+
+  const updated = { ...listing, currentPrice: price, nextPriceDropAt };
+
+  // The count was read before these drops were saved, so add them in.
+  if (updated._count && updated._count.priceChanges != null) {
+    updated._count = {
+      ...updated._count,
+      priceChanges: updated._count.priceChanges + changes.length,
+    };
+  }
+
+  return updated;
+}
+
 // ---------- Food listing helpers ----------
 
 // A listing is OPEN until the seller closes it, the cutoff passes,
@@ -272,6 +428,14 @@ app.get("/portal", (_req, res) => {
 
 app.get("/seller/dashboard", (_req, res) => {
   res.sendFile(path.join(__dirname, "public", "seller-dashboard.html"));
+});
+
+app.get("/seller/books", (_req, res) => {
+  res.sendFile(path.join(__dirname, "public", "seller-books.html"));
+});
+
+app.get("/books", (_req, res) => {
+  res.sendFile(path.join(__dirname, "public", "books.html"));
 });
 
 app.get("/admin/settings", (_req, res) => {
@@ -466,6 +630,178 @@ app.patch("/api/seller/foods/:id/close", requireSeller, async (req, res) => {
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: "Could not close the listing." });
+  }
+});
+
+// ---------- Book listing API ----------
+
+// The seller's own books, with any weekly drops applied first.
+app.get("/api/seller/books", requireSeller, async (req, res) => {
+  try {
+    const books = await prisma.bookListing.findMany({
+      where: { sellerId: req.session.user.id },
+      orderBy: { createdAt: "desc" },
+    });
+
+    res.json({ books: await Promise.all(books.map(applyWeeklyDrops)) });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Could not load your book listings." });
+  }
+});
+
+// Create a book listing. Prices start dropping one week from now.
+app.post("/api/seller/books", requireSeller, async (req, res) => {
+  try {
+    const settings = await getSettings();
+    const input = readBookInput(req.body, settings);
+    if (input.error) {
+      return res.status(400).json({ error: input.error });
+    }
+
+    const book = await prisma.bookListing.create({
+      data: {
+        ...input.data,
+        sellerId: req.session.user.id,
+        currentPrice: input.data.askingPrice,
+        weeklyDropPercent: settings.weeklyPriceDropPercent,
+        nextPriceDropAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+        status: "OPEN",
+      },
+    });
+
+    res.status(201).json({ book });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Could not create the book listing." });
+  }
+});
+
+// Edit a book. Only the owner can edit, and only while it is OPEN.
+app.patch("/api/seller/books/:id", requireSeller, async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const listing = await prisma.bookListing.findUnique({ where: { id } });
+
+    if (!listing || listing.sellerId !== req.session.user.id) {
+      return res.status(404).json({ error: "Book listing not found." });
+    }
+
+    if (listing.status !== "OPEN") {
+      return res
+        .status(400)
+        .json({ error: "Closed listings cannot be edited." });
+    }
+
+    const settings = await getSettings();
+    const input = readBookInput(req.body, settings);
+    if (input.error) {
+      return res.status(400).json({ error: input.error });
+    }
+
+    const askingChanged = input.data.askingPrice !== listing.askingPrice;
+
+    // A new asking price restarts the weekly countdown. Otherwise the floor
+    // can only lift the current price, never lower it.
+    const currentPrice = askingChanged
+      ? input.data.askingPrice
+      : Math.max(listing.currentPrice, input.data.floorPrice);
+
+    const nextPriceDropAt = askingChanged
+      ? new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
+      : listing.nextPriceDropAt;
+
+    const book = await prisma.bookListing.update({
+      where: { id },
+      data: {
+        ...input.data,
+        currentPrice,
+        nextPriceDropAt,
+      },
+    });
+
+    if (currentPrice !== listing.currentPrice) {
+      await prisma.priceChange.create({
+        data: {
+          bookListingId: id,
+          oldPrice: listing.currentPrice,
+          newPrice: currentPrice,
+        },
+      });
+    }
+
+    res.json({ book });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Could not update the book listing." });
+  }
+});
+
+// Close a book listing early.
+app.patch("/api/seller/books/:id/close", requireSeller, async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const listing = await prisma.bookListing.findUnique({ where: { id } });
+
+    if (!listing || listing.sellerId !== req.session.user.id) {
+      return res.status(404).json({ error: "Book listing not found." });
+    }
+
+    if (listing.status !== "OPEN") {
+      return res.status(400).json({ error: "This listing is already closed." });
+    }
+
+    const book = await prisma.bookListing.update({
+      where: { id },
+      data: { status: "CLOSED", nextPriceDropAt: null },
+    });
+
+    res.json({ book });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Could not close the book listing." });
+  }
+});
+
+// Public list of open books. Anyone can browse; no login needed.
+app.get("/api/books", async (req, res) => {
+  try {
+    const q = String(req.query.q || "").trim();
+    const courseCode = String(req.query.courseCode || "").trim();
+    const condition = String(req.query.condition || "").toUpperCase();
+    const type = String(req.query.type || "").toUpperCase();
+
+    const where = { status: "OPEN" };
+
+    if (BOOK_CONDITIONS.includes(condition)) {
+      where.condition = condition;
+    }
+
+    if (BOOK_TYPES.includes(type)) {
+      where.itemType = type;
+    }
+
+    if (courseCode) {
+      where.courseCode = { contains: courseCode, mode: "insensitive" };
+    }
+
+    if (q) {
+      where.title = { contains: q, mode: "insensitive" };
+    }
+
+    const books = await prisma.bookListing.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      include: {
+        seller: { select: { name: true } },
+        _count: { select: { priceChanges: true } },
+      },
+    });
+
+    res.json({ books: await Promise.all(books.map(applyWeeklyDrops)) });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Could not load the books." });
   }
 });
 

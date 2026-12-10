@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CampusBazaar – My book listings</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <strong class="brand">CampusBazaar</strong>
+      <span class="muted">My book listings</span>
+      <span class="spacer"></span>
+      <span id="who" class="muted"></span>
+      <a href="/seller/dashboard">Food dashboard</a>
+      <a href="/books">Browse books</a>
+      <a href="/portal">Portal</a>
+      <button id="logout-btn" class="secondary small" type="button">
+        Log out
+      </button>
+    </header>
+
+    <main class="dash">
+      <p id="message" class="message hidden"></p>
+
+      <section id="not-seller" class="panel hidden">
+        <h2>Seller access only</h2>
+        <p>You are logged in, but book listings are for seller accounts.</p>
+        <a class="button" href="/login">Log in as a seller</a>
+      </section>
+
+      <div id="dash-body" class="hidden">
+        <section class="panel">
+          <h2 id="form-title">List a book or item</h2>
+          <p class="muted">
+            The suggested price comes from the original price and the condition
+            factor set by the admin. If the item does not sell, its price drops
+            every week until it reaches your floor price.
+          </p>
+
+          <form id="book-form" class="form-grid">
+            <label class="span-2">
+              Title
+              <input
+                name="title"
+                type="text"
+                maxlength="100"
+                placeholder="Introduction to Algorithms"
+                required
+              />
+            </label>
+
+            <label class="span-2">
+              Photo URL (optional)
+              <input
+                name="photoUrl"
+                type="url"
+                placeholder="https://example.com/book.jpg"
+              />
+            </label>
+
+            <label>
+              Item type
+              <select name="itemType">
+                <option value="BOOK">Book</option>
+                <option value="OTHER">Other item</option>
+              </select>
+            </label>
+
+            <label>
+              Course code (optional)
+              <input
+                name="courseCode"
+                type="text"
+                maxlength="20"
+                placeholder="CSE471"
+              />
+            </label>
+
+            <label>
+              Condition
+              <select name="condition">
+                <option value="LIKE_NEW">Like new</option>
+                <option value="GOOD" selected>Good</option>
+                <option value="FAIR">Fair</option>
+              </select>
+            </label>
+
+            <label>
+              Original price (BDT)
+              <input
+                name="originalPrice"
+                type="number"
+                min="1"
+                max="100000"
+                step="1"
+                required
+              />
+            </label>
+
+            <label>
+              Asking price (BDT)
+              <input
+                name="askingPrice"
+                type="number"
+                min="1"
+                max="100000"
+                step="1"
+                required
+              />
+            </label>
+
+            <label>
+              Floor price (BDT)
+              <input
+                name="floorPrice"
+                type="number"
+                min="1"
+                max="100000"
+                step="1"
+                required
+              />
+            </label>
+
+            <p id="price-hint" class="muted span-2"></p>
+
+            <div class="span-2 form-actions">
+              <button type="submit" id="submit-btn">Create listing</button>
+              <button
+                type="button"
+                id="cancel-edit"
+                class="secondary hidden"
+              >
+                Cancel edit
+              </button>
+            </div>
+          </form>
+        </section>
+
+        <section class="panel">
+          <h2>Active listings</h2>
+          <p id="empty-active" class="muted hidden">
+            No active book listings yet. Create one above.
+          </p>
+          <div id="active-list" class="listing-grid"></div>
+        </section>
+
+        <section class="panel">
+          <h2>History</h2>
+          <p class="muted">
+            Listings you close move here. Their price history is kept.
+          </p>
+          <p id="empty-history" class="muted hidden">No closed listings yet.</p>
+          <div id="history-list" class="listing-grid"></div>
+        </section>
+      </div>
+    </main>
+
+    <script src="/seller-books.js"></script>
+  </body>
+</html>

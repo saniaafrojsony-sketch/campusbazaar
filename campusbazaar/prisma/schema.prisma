@@ -16,6 +16,7 @@ model User {
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
   foodListings FoodListing[]
+  bookListings BookListing[]
 }
 
 // One row (id = 1) holds the limits the admin controls.
@@ -55,4 +56,49 @@ model FoodListing {
   updatedAt    DateTime @updatedAt
 
   @@index([sellerId])
+}
+
+// Second-hand books and other items. Sellers set a floor price, and the
+// current price drops by the admin-set percentage every week until it reaches
+// that floor. Every drop is saved in PriceChange so buyers can see the history.
+model BookListing {
+  id                Int      @id @default(autoincrement())
+  sellerId          Int
+  seller            User     @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+
+  itemType          String   @default("BOOK") // BOOK or OTHER
+  title             String
+  photoUrl          String?
+  courseCode        String? // e.g. CSE471, optional
+  condition         String // LIKE_NEW, GOOD or FAIR
+
+  originalPrice     Float
+  suggestedPrice    Float
+  askingPrice       Float
+  currentPrice      Float
+  floorPrice        Float
+
+  weeklyDropPercent Float    @default(10)
+  nextPriceDropAt   DateTime?
+
+  status            String   @default("OPEN")
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  priceChanges      PriceChange[]
+
+  @@index([sellerId])
+  @@index([courseCode])
+  @@index([status])
+}
+
+model PriceChange {
+  id            Int         @id @default(autoincrement())
+  bookListingId Int
+  bookListing   BookListing @relation(fields: [bookListingId], references: [id], onDelete: Cascade)
+  oldPrice      Float
+  newPrice      Float
+  changedAt     DateTime    @default(now())
+
+  @@index([bookListingId])
 }
