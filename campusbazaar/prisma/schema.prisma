@@ -1,0 +1,45 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           Int           @id @default(autoincrement())
+  name         String
+  email        String        @unique
+  passwordHash String
+  role         String        @default("STUDENT")
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  foodListings FoodListing[]
+}
+
+model FoodListing {
+  id           Int      @id @default(autoincrement())
+  sellerId     Int
+  seller       User     @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+
+  name         String
+  photoUrl     String?
+  price        Float
+  quantityCap  Int
+  quantityLeft Int
+
+  allergens    String?
+  isHalal      Boolean  @default(false)
+  isVeg        Boolean  @default(false)
+
+  orderCutoff  DateTime
+  pickupStart  DateTime
+  pickupEnd    DateTime
+
+  status       String   @default("OPEN")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([sellerId])
+}
