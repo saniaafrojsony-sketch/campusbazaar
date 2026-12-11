@@ -275,11 +275,31 @@ async function main() {
     unblock.status === 200 && unblock.body.user.isSuspended === false
   );
 
-  // 4. Parked UI + existing features
+  // 4. Pages + existing features
   const leaderboardPage = await fetch(base + "/fairs/leaderboard");
+  const leaderboardHtml = await leaderboardPage.text();
+  check(
+    "Stall leaderboard page loads",
+    leaderboardPage.status === 200 &&
+      leaderboardHtml.includes("Live Club Fair Leaderboard")
+  );
+
   const disputesPage = await fetch(base + "/disputes");
-  check("Old stall UI is disabled (404)", leaderboardPage.status === 404);
-  check("Old disputes UI is disabled (404)", disputesPage.status === 404);
+  const disputesHtml = await disputesPage.text();
+  check(
+    "Disputes page loads",
+    disputesPage.status === 200 &&
+      disputesHtml.includes("Report an Order Problem")
+  );
+
+  const portal = await fetch(base + "/portal");
+  const portalHtml = await portal.text();
+  check(
+    "Portal links to both new pages",
+    portal.status === 200 &&
+      portalHtml.includes('href="/fairs/leaderboard"') &&
+      portalHtml.includes('href="/disputes"')
+  );
 
   const books = await call("/api/books");
   const settings = await call("/api/settings");
