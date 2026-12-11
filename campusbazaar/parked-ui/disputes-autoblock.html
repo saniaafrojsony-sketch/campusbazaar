@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CampusBazaar — Reports, Disputes &amp; Auto-Blocking</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <strong class="brand">CampusBazaar</strong>
+    <span class="muted">Reports, Disputes &amp; Auto-Blocking</span>
+    <span class="spacer"></span>
+    <a href="/portal">Portal</a>
+    <a href="/login">Account</a>
+  </header>
+
+  <main class="dash">
+    <p id="message" class="message hidden"></p>
+
+    <section class="panel">
+      <h2>Report an Order Problem (Within 24 Hours of Pickup)</h2>
+      <p class="muted">
+        Attach a photo and description within 24 hours of pickup. 3 upheld reports in 30 days suspends a seller automatically.
+      </p>
+      <form id="report-form" class="form-grid">
+        <label>
+          Order Reference ID
+          <input name="orderRef" type="text" placeholder="ORD-1024" required />
+        </label>
+        <label>
+          Seller User ID
+          <input name="sellerId" type="number" min="1" placeholder="2" required />
+        </label>
+        <label>
+          Issue Category
+          <select name="reason">
+            <option value="SPOILED_FOOD">Spoiled Food</option>
+            <option value="WRONG_ITEM">Wrong Item</option>
+            <option value="DAMAGED_BOOK">Damaged Book</option>
+            <option value="OTHER">Other Problem</option>
+          </select>
+        </label>
+        <label>
+          Pickup Timestamp
+          <input name="pickupAt" id="pickupAt" type="datetime-local" required />
+        </label>
+        <label class="span-2">
+          Evidence Photo URL
+          <input name="photoUrl" type="url" placeholder="https://example.com/evidence.jpg" />
+        </label>
+        <label class="span-2">
+          Problem Description
+          <input name="description" type="text" minlength="10" maxlength="500" placeholder="Describe the issue clearly..." required />
+        </label>
+        <div class="span-2 form-actions">
+          <button type="submit">Submit Report</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="panel">
+      <h2>Active &amp; Resolved Dispute Reports</h2>
+      <div id="reports-list" class="listing-grid"></div>
+    </section>
+
+    <section class="panel">
+      <h2>Record Student Pickup No-Show</h2>
+      <p class="muted">
+        Missing 3 pickups automatically blocks a student from ordering for 7 days and sends an explanatory email.
+      </p>
+      <form id="noshow-form" class="form-grid">
+        <label>
+          Student User ID
+          <input name="studentId" type="number" min="1" placeholder="3" required />
+        </label>
+        <label>
+          Order Reference ID
+          <input name="orderRef" type="text" placeholder="ORD-1025" required />
+        </label>
+        <div class="span-2 form-actions">
+          <button type="submit" class="secondary">Mark Missed Pickup</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="panel">
+      <h2>Auto-Blocked &amp; Suspended Accounts</h2>
+      <div id="restricted-list" class="listing-grid"></div>
+    </section>
+
+    <section class="panel">
+      <h2>Automated Email Notifications Log</h2>
+      <div id="emails-list"></div>
+    </section>
+  </main>
+
+  <script src="/disputes-autoblock.js"></script>
+</body>
+</html>

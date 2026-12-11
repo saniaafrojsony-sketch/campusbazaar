@@ -848,6 +848,22 @@ app.patch("/api/admin/settings", requireAdmin, async (req, res) => {
   }
 });
 
+// ---------- Feature: Live Stall Sales & Leaderboard (Faria) ----------
+// Backend is live. Faria's page UI is parked in parked-ui/ until we redo it.
+app.use("/api/fairs", require("./routes/stall-leaderboard"));
+// To enable the old UI later, uncomment these lines:
+// app.get("/fairs/leaderboard", (_req, res) => {
+//   res.sendFile(path.join(__dirname, "parked-ui", "stall-leaderboard.html"));
+// });
+
+// ---------- Feature: Reports, Disputes & Auto-Blocking (Faria) ----------
+// Backend is live. Faria's page UI is parked in parked-ui/ until we redo it.
+app.use("/api/disputes", require("./routes/disputes-autoblock"));
+// To enable the old UI later, uncomment these lines:
+// app.get("/disputes", (_req, res) => {
+//   res.sendFile(path.join(__dirname, "parked-ui", "disputes-autoblock.html"));
+// });
+
 // ---------- Health check ----------
 
 app.get("/api/health", (_req, res) => {
