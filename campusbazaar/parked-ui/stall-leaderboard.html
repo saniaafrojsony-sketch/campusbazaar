@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CampusBazaar — Live Stall Sales &amp; Leaderboard</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <strong class="brand">CampusBazaar</strong>
+    <span class="muted">Live Stall Sales &amp; Leaderboard</span>
+    <span class="spacer"></span>
+    <a href="/portal">Portal</a>
+    <a href="/login">Account</a>
+  </header>
+
+  <main class="dash">
+    <p id="message" class="message hidden"></p>
+
+    <section class="panel">
+      <h2>Live Club Fair Leaderboard</h2>
+      <p class="muted">
+        Stalls ranked by revenue with admin platform fee deduction and per-club net payout reports.
+      </p>
+      <div id="summary-cards" class="feature-grid" style="margin-bottom: 16px;"></div>
+      <div style="overflow-x: auto;">
+        <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 14px;">
+          <thead>
+            <tr style="border-bottom: 2px solid var(--line);">
+              <th style="padding: 10px;">Rank</th>
+              <th style="padding: 10px;">Stall</th>
+              <th style="padding: 10px;">Club</th>
+              <th style="padding: 10px;">Units Sold</th>
+              <th style="padding: 10px;">Gross Sales</th>
+              <th style="padding: 10px;">Platform Fee</th>
+              <th style="padding: 10px;">Net Payout</th>
+              <th style="padding: 10px;">Report</th>
+            </tr>
+          </thead>
+          <tbody id="leaderboard-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Record a Live Stall Sale</h2>
+      <form id="sale-form" class="form-grid">
+        <label>
+          Select Stall
+          <select name="stallId" id="stall-select" required></select>
+        </label>
+        <label>
+          Item Name
+          <input name="itemName" type="text" placeholder="Cold Coffee / Club Merch" required />
+        </label>
+        <label>
+          Quantity
+          <input name="quantity" type="number" min="1" max="500" value="1" required />
+        </label>
+        <label>
+          Unit Price (BDT)
+          <input name="unitPrice" type="number" min="1" step="0.5" placeholder="120" required />
+        </label>
+        <div class="span-2 form-actions">
+          <button type="submit">Record Sale</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="panel">
+      <h2>Register Fair Stall</h2>
+      <form id="stall-form" class="form-grid">
+        <label>
+          Fair Name
+          <input name="fairName" type="text" value="Winter Campus Fest 2026" required />
+        </label>
+        <label>
+          Club Name
+          <input name="clubName" type="text" placeholder="BRACU Computer Club" required />
+        </label>
+        <label>
+          Stall Code
+          <input name="stallCode" type="text" placeholder="STALL-A1" required />
+        </label>
+        <div class="span-2 form-actions">
+          <button type="submit" class="secondary">Add Stall to Fair</button>
+        </div>
+      </form>
+    </section>
+
+    <section id="payout-panel" class="panel hidden">
+      <h2 id="payout-title">Club Payout Report</h2>
+      <div id="payout-details"></div>
+    </section>
+  </main>
+
+  <script src="/stall-leaderboard.js"></script>
+</body>
+</html>
