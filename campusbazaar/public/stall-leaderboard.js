@@ -19,6 +19,10 @@ async function api(url, options = {}) {
     ...options,
   });
   const data = await res.json().catch(() => ({}));
+  if (res.status === 401) {
+    location.href = "/login";
+    throw new Error("Please log in first.");
+  }
   if (!res.ok) throw new Error(data.error || "Request failed.");
   return data;
 }
