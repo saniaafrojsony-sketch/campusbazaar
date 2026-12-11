@@ -3,48 +3,98 @@
 This repo has **two separate apps**. Use the real app in `campusbazaar/` for
 actual features. The `client/` + `server/` pair is only a visual prototype.
 
-## 1. Real app: `campusbazaar/` (use this one)
+## 1. Real app: `campusbazaar/` (the working server)
 
-Express + Prisma + PostgreSQL + plain HTML/CSS/JS. Port **3000**.
+This is the app with real login, a database and working features. It runs on port **3000**.
 
-```bash
-cd campusbazaar
-npm install
-# create campusbazaar/.env from campusbazaar/.env.example and set:
-#   DATABASE_URL="postgresql://..."
-#   SESSION_SECRET="any long random text"
-npm run db:migrate
-npm run db:seed        # optional, creates the admin account
-npm run dev
-```
+Follow these steps in order:
 
-| Page | URL |
-| --- | --- |
-| Home | http://localhost:3000 |
-| Portal | http://localhost:3000/portal |
-| Books | http://localhost:3000/books |
-| Seller food dashboard | http://localhost:3000/seller/dashboard |
-| Seller book listings | http://localhost:3000/seller/books |
-| Admin settings | http://localhost:3000/admin/settings |
-| Club fair leaderboard | http://localhost:3000/fairs/leaderboard |
-| Reports & disputes | http://localhost:3000/disputes |
-| API health | http://localhost:3000/api/health |
+1. Install **Node.js 20 or newer** from https://nodejs.org, then check it:
 
-Seeded admin account:
+   ```bash
+   node -v
+   ```
 
-```text
-admin@campusbazaar.test / admin123
-```
+2. Clone the repo and enter it:
 
-Run the feature checker while the app is running:
+   ```bash
+   git clone https://github.com/saniaafrojsony-sketch/campusbazaar.git
+   cd campusbazaar
+   ```
 
-```bash
-cd campusbazaar
-npm run check:faria
-```
+3. Switch to the branch with all the current work:
 
-`campusbazaar/.env` and `node_modules/` are gitignored, so a fresh clone must
-create the `.env` file and run `npm install` before it can start.
+   ```bash
+   git checkout integration/all
+   ```
+
+4. Go into the real app folder:
+
+   ```bash
+   cd campusbazaar
+   ```
+
+5. Install the packages:
+
+   ```bash
+   npm install
+   ```
+
+6. Create a file named `.env` inside `campusbazaar/` and add these two lines:
+
+   ```env
+   DATABASE_URL="postgresql://USER:PASSWORD@HOST/neondb?sslmode=require"
+   SESSION_SECRET="any-long-random-text"
+   ```
+
+   Replace `DATABASE_URL` with the Neon connection string shared in the group chat. Do not commit this file.
+
+7. Prepare the database:
+
+   ```bash
+   npm run db:generate
+   npx prisma migrate deploy
+   ```
+
+8. (Optional) Create the admin account:
+
+   ```bash
+   npm run db:seed
+   ```
+
+9. Start the server:
+
+   ```bash
+   npm run dev
+   ```
+
+   Wait until you see:
+
+   ```text
+   CampusBazaar running at http://localhost:3000
+   ```
+
+10. Open these pages in your browser:
+
+    - Home: http://localhost:3000
+    - Portal: http://localhost:3000/portal
+    - Books: http://localhost:3000/books
+    - Seller food dashboard: http://localhost:3000/seller/dashboard
+    - Seller book listings: http://localhost:3000/seller/books
+    - Admin settings: http://localhost:3000/admin/settings
+    - Club fair leaderboard: http://localhost:3000/fairs/leaderboard
+    - Reports & disputes: http://localhost:3000/disputes
+    - API health: http://localhost:3000/api/health
+
+11. Log in as the admin (after step 8):
+
+    ```text
+    admin@campusbazaar.test / admin123
+    ```
+
+    To test as a student or seller, click **Register** on the login page.
+
+To stop the server, press `Ctrl + C` in the terminal.
 
 ## 2. UI prototype: `client/` + `server/` (visual shell only)
 
