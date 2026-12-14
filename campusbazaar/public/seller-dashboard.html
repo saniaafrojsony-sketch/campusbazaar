@@ -79,15 +79,90 @@
               />
             </label>
 
-            <label class="span-2">
-              Allergens (optional)
+            <label>
+              Category
+              <select name="category" required>
+                <option value="MAIN">Main dish</option>
+                <option value="SNACK">Snack</option>
+                <option value="DESSERT">Dessert</option>
+                <option value="DRINK">Drink</option>
+                <option value="OTHER">Other</option>
+              </select>
+            </label>
+
+            <label>
+              Pickup point
               <input
-                name="allergens"
+                name="pickupPoint"
                 type="text"
-                maxlength="200"
-                placeholder="peanuts, dairy, gluten"
+                list="pickup-points"
+                maxlength="60"
+                placeholder="Canteen counter"
+                value="Campus"
+                required
+              />
+              <datalist id="pickup-points">
+                <option value="Campus"></option>
+                <option value="Canteen"></option>
+                <option value="Library gate"></option>
+                <option value="Dorm gate"></option>
+              </datalist>
+            </label>
+
+            <label>
+              Max per order
+              <input
+                name="maxPerOrder"
+                type="number"
+                min="1"
+                max="50"
+                step="1"
+                value="5"
+                required
               />
             </label>
+
+            <label>
+              Consume within (hours, optional)
+              <input
+                name="consumeWithinHours"
+                type="number"
+                min="1"
+                max="168"
+                step="1"
+                placeholder="e.g. 4"
+              />
+            </label>
+
+            <div class="span-2">
+              Allergens (optional)
+              <div class="check-row">
+                <label class="inline">
+                  <input name="allergens" type="checkbox" value="nuts" /> Nuts
+                </label>
+                <label class="inline">
+                  <input name="allergens" type="checkbox" value="dairy" /> Dairy
+                </label>
+                <label class="inline">
+                  <input name="allergens" type="checkbox" value="gluten" /> Gluten
+                </label>
+                <label class="inline">
+                  <input name="allergens" type="checkbox" value="egg" /> Egg
+                </label>
+                <label class="inline">
+                  <input name="allergens" type="checkbox" value="soy" /> Soy
+                </label>
+                <label class="inline">
+                  <input name="allergens" type="checkbox" value="shellfish" /> Shellfish
+                </label>
+                <label class="inline">
+                  <input name="allergens" type="checkbox" value="fish" /> Fish
+                </label>
+                <label class="inline">
+                  <input name="allergens" type="checkbox" value="sesame" /> Sesame
+                </label>
+              </div>
+            </div>
 
             <div class="span-2 check-row">
               <label class="inline">

@@ -17,7 +17,23 @@ const DEFAULT_SETTINGS = {
   likeNewFactor: 0.75,
   goodFactor: 0.6,
   fairFactor: 0.4,
+  defaultMaxPerOrder: 5,
 };
+
+const FOOD_CATEGORIES = ["MAIN", "SNACK", "DESSERT", "DRINK", "OTHER"];
+
+// One fixed list for both sellers and students, so the allergen warning can
+// compare exact names instead of guessing at free text.
+const ALLERGENS = [
+  "nuts",
+  "dairy",
+  "gluten",
+  "egg",
+  "soy",
+  "shellfish",
+  "fish",
+  "sesame",
+];
 
 // ---------- Middleware ----------
 
@@ -52,7 +68,15 @@ function publicUser(user) {
     name: user.name,
     email: user.email,
     role: user.role,
+    allergens: user.allergens || [],
   };
+}
+
+function requireLogin(req, res, next) {
+  if (!req.session.user) {
+    return res.status(401).json({ error: "Please log in first." });
+  }
+  next();
 }
 
 function requireSeller(req, res, next) {
@@ -92,6 +116,7 @@ function publicSettings(settings) {
     likeNewFactor: settings.likeNewFactor,
     goodFactor: settings.goodFactor,
     fairFactor: settings.fairFactor,
+    defaultMaxPerOrder: settings.defaultMaxPerOrder ?? 5,
   };
 }
 
@@ -277,14 +302,31 @@ function toBool(value) {
   return value === true || value === "true" || value === "on" || value === 1;
 }
 
+// Keep only known allergen names, without duplicates.
+function readAllergenList(value) {
+  const raw = Array.isArray(value) ? value : String(value || "").split(",");
+  const cleaned = raw
+    .map((item) => String(item).trim().toLowerCase())
+    .filter((item) => ALLERGENS.includes(item));
+  return [...new Set(cleaned)];
+}
+
 // Read and check the listing form. Returns { data } or { error }.
 function readFoodInput(body, settings) {
   const name = String(body.name || "").trim();
   const photoUrl = String(body.photoUrl || "").trim();
-  const allergens = String(body.allergens || "").trim();
+  const allergens = readAllergenList(body.allergens);
+  const category = String(body.category || "OTHER").trim().toUpperCase();
+  const pickupPoint = String(body.pickupPoint || "").trim();
 
   const price = Number(body.price);
   const quantityCap = Number(body.quantityCap);
+  const maxPerOrder = Number(body.maxPerOrder);
+  const hasConsumeWithin =
+    body.consumeWithinHours !== "" && body.consumeWithinHours != null;
+  const consumeWithinHours = hasConsumeWithin
+    ? Number(body.consumeWithinHours)
+    : null;
 
   const orderCutoff = new Date(body.orderCutoff);
   const pickupStart = new Date(body.pickupStart);
@@ -308,12 +350,37 @@ function readFoodInput(body, settings) {
     return { error: "Quantity cap must be a whole number between 1 and 500." };
   }
 
-  if (photoUrl && !/^https?:\/\//i.test(photoUrl) && !photoUrl.startsWith("/")) {
-    return { error: "Photo URL must start with http:// or https://." };
+  if (!FOOD_CATEGORIES.includes(category)) {
+    return { error: "Please choose a valid food category." };
   }
 
-  if (allergens.length > 200) {
-    return { error: "Allergens list is too long (max 200 characters)." };
+  if (pickupPoint.length < 2 || pickupPoint.length > 60) {
+    return { error: "Pickup point must be 2 to 60 characters." };
+  }
+
+  if (!Number.isInteger(maxPerOrder) || maxPerOrder < 1 || maxPerOrder > 50) {
+    return {
+      error: "Per-order limit must be a whole number between 1 and 50.",
+    };
+  }
+
+  if (maxPerOrder > quantityCap) {
+    return {
+      error: "Per-order limit cannot be more than the quantity cap.",
+    };
+  }
+
+  if (
+    consumeWithinHours !== null &&
+    (!Number.isInteger(consumeWithinHours) ||
+      consumeWithinHours < 1 ||
+      consumeWithinHours > 168)
+  ) {
+    return { error: "Consume within must be a whole number of hours (1 to 168)." };
+  }
+
+  if (photoUrl && !/^https?:\/\//i.test(photoUrl) && !photoUrl.startsWith("/")) {
+    return { error: "Photo URL must start with http:// or https://." };
   }
 
   if (
@@ -342,7 +409,11 @@ function readFoodInput(body, settings) {
       photoUrl: photoUrl || null,
       price,
       quantityCap,
-      allergens: allergens || null,
+      category,
+      pickupPoint,
+      maxPerOrder,
+      consumeWithinHours,
+      allergens,
       isHalal: toBool(body.isHalal),
       isVeg: toBool(body.isVeg),
       orderCutoff,
@@ -438,6 +509,14 @@ app.get("/books", (_req, res) => {
   res.sendFile(path.join(__dirname, "public", "books.html"));
 });
 
+app.get("/food", (_req, res) => {
+  res.sendFile(path.join(__dirname, "public", "food.html"));
+});
+
+app.get("/profile", (_req, res) => {
+  res.sendFile(path.join(__dirname, "public", "profile.html"));
+});
+
 app.get("/admin/settings", (_req, res) => {
   res.sendFile(path.join(__dirname, "public", "admin-settings.html"));
 });
@@ -526,6 +605,24 @@ app.post("/api/login", async (req, res) => {
 // Tell the browser who is logged in. Returns null when nobody is.
 app.get("/api/me", (req, res) => {
   res.json({ user: req.session.user || null });
+});
+
+// Save the logged-in student's allergen list (used for order warnings).
+app.patch("/api/me", requireLogin, async (req, res) => {
+  try {
+    const allergens = readAllergenList(req.body.allergens);
+
+    const user = await prisma.user.update({
+      where: { id: req.session.user.id },
+      data: { allergens },
+    });
+
+    req.session.user = publicUser(user);
+    res.json({ user: publicUser(user) });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Could not save your allergens." });
+  }
 });
 
 // End the session.
@@ -638,6 +735,77 @@ app.patch("/api/seller/foods/:id/close", requireSeller, async (req, res) => {
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: "Could not close the listing." });
+  }
+});
+
+// Public food search. Anyone can browse; no login needed.
+app.get("/api/foods", async (req, res) => {
+  try {
+    const q = String(req.query.q || "").trim();
+    const category = String(req.query.category || "").toUpperCase();
+    const pickupPoint = String(req.query.pickupPoint || "").trim();
+    const allergen = String(req.query.allergen || "").trim().toLowerCase();
+    const minPrice = req.query.minPrice ? Number(req.query.minPrice) : null;
+    const maxPrice = req.query.maxPrice ? Number(req.query.maxPrice) : null;
+    const halalOnly = req.query.halal === "true";
+    const vegOnly = req.query.veg === "true";
+
+    const pickupFrom = req.query.pickupFrom
+      ? new Date(req.query.pickupFrom)
+      : null;
+    const pickupTo = req.query.pickupTo ? new Date(req.query.pickupTo) : null;
+
+    // Closed listings and listings past their cutoff are not shown.
+    const where = {
+      status: "OPEN",
+      orderCutoff: { gt: new Date() },
+    };
+
+    if (q) {
+      where.name = { contains: q, mode: "insensitive" };
+    }
+
+    if (FOOD_CATEGORIES.includes(category)) {
+      where.category = category;
+    }
+
+    if (pickupPoint) {
+      where.pickupPoint = { contains: pickupPoint, mode: "insensitive" };
+    }
+
+    if (Number.isFinite(minPrice) || Number.isFinite(maxPrice)) {
+      where.price = {};
+      if (Number.isFinite(minPrice)) where.price.gte = minPrice;
+      if (Number.isFinite(maxPrice)) where.price.lte = maxPrice;
+    }
+
+    if (halalOnly) where.isHalal = true;
+    if (vegOnly) where.isVeg = true;
+
+    // Leave out anything that contains the allergen the student picked.
+    if (ALLERGENS.includes(allergen)) {
+      where.NOT = { allergens: { has: allergen } };
+    }
+
+    // Keep listings whose pickup window overlaps the requested time range.
+    if (pickupFrom && !Number.isNaN(pickupFrom.getTime())) {
+      where.pickupEnd = { gte: pickupFrom };
+    }
+    if (pickupTo && !Number.isNaN(pickupTo.getTime())) {
+      where.pickupStart = { lte: pickupTo };
+    }
+
+    const foods = await prisma.foodListing.findMany({
+      where,
+      orderBy: { pickupStart: "asc" },
+      include: { seller: { select: { id: true, name: true } } },
+    });
+
+    // Sold-out listings stay visible so students can see them marked Sold Out.
+    res.json({ foods: foods.map(withStatus) });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Could not load the food listings." });
   }
 });
 
