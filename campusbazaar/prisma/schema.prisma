@@ -13,6 +13,9 @@ model User {
   email             String          @unique
   passwordHash      String
   role              String          @default("STUDENT")
+  // Saved from the profile page. Used to warn the student before ordering
+  // an item that contains one of these allergens.
+  allergens         String[]        @default([])
   createdAt         DateTime        @default(now())
   updatedAt         DateTime        @updatedAt
   foodListings      FoodListing[]
@@ -40,6 +43,7 @@ model PlatformSetting {
   sellerReportLimit      Int      @default(3)
   buyerNoShowLimit       Int      @default(3)
   buyerBlockDays         Int      @default(7)
+  defaultMaxPerOrder     Int      @default(5)
   updatedAt              DateTime @updatedAt
 }
 
@@ -54,9 +58,20 @@ model FoodListing {
   quantityCap  Int
   quantityLeft Int
 
-  allergens    String?
+  // MAIN, SNACK, DESSERT, DRINK or OTHER.
+  category     String   @default("OTHER")
+  // Fixed allergen names (nuts, dairy, gluten, ...) so student profiles
+  // can be compared against them exactly.
+  allergens    String[] @default([])
   isHalal      Boolean  @default(false)
   isVeg        Boolean  @default(false)
+
+  // Where and when the buyer can collect the food.
+  pickupPoint  String   @default("Campus")
+  // Most pieces one student may order at a time.
+  maxPerOrder  Int      @default(5)
+  // Optional "consume within" notice in hours.
+  consumeWithinHours Int?
 
   orderCutoff  DateTime
   pickupStart  DateTime
@@ -67,6 +82,8 @@ model FoodListing {
   updatedAt    DateTime @updatedAt
 
   @@index([sellerId])
+  @@index([category])
+  @@index([pickupPoint])
 }
 
 // Second-hand books and other items. Sellers set a floor price, and the
