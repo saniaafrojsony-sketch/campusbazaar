@@ -639,3 +639,35 @@ button.small {
     font-size: 32px;
   }
 }
+
+/* ---------- Food orders ---------- */
+
+.warning {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  background: #fef2f2;
+  color: var(--danger);
+  font-size: 13px;
+}
+
+.qty-input {
+  width: 70px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font: inherit;
+}
+
+.handover-code {
+  display: inline-block;
+  margin: 4px 0;
+  padding: 4px 10px;
+  border: 1px dashed var(--accent);
+  border-radius: 8px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 20px;
+  letter-spacing: 3px;
+  color: var(--accent-dark);
+}

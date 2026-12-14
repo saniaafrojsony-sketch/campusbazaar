@@ -2,6 +2,7 @@ require("dotenv").config();
 
 const express = require("express");
 const path = require("path");
+const crypto = require("crypto");
 const session = require("express-session");
 const bcrypt = require("bcryptjs");
 const prisma = require("./db");
@@ -517,6 +518,10 @@ app.get("/profile", (_req, res) => {
   res.sendFile(path.join(__dirname, "public", "profile.html"));
 });
 
+app.get("/my-orders", (_req, res) => {
+  res.sendFile(path.join(__dirname, "public", "my-orders.html"));
+});
+
 app.get("/admin/settings", (_req, res) => {
   res.sendFile(path.join(__dirname, "public", "admin-settings.html"));
 });
@@ -808,6 +813,375 @@ app.get("/api/foods", async (req, res) => {
     res.status(500).json({ error: "Could not load the food listings." });
   }
 });
+
+// ---------- Food order API ----------
+
+// Six random digits for the handover code.
+function makeHandoverCode() {
+  return String(crypto.randomInt(100000, 1000000));
+}
+
+// The shape of an order that is safe to send to the browser.
+function publicOrder(order) {
+  return {
+    id: order.id,
+    itemName: order.itemName,
+    quantity: order.quantity,
+    unitPrice: order.unitPrice,
+    totalAmount: order.totalAmount,
+    platformFee: order.platformFee,
+    handoverCode: order.handoverCode,
+    status: order.status,
+    pickupStart: order.pickupStart,
+    pickupEnd: order.pickupEnd,
+    placedAt: order.placedAt,
+    completedAt: order.completedAt,
+    noShowAt: order.noShowAt,
+    student: order.student
+      ? {
+          id: order.student.id,
+          name: order.student.name,
+          email: order.student.email,
+        }
+      : undefined,
+    seller: order.seller
+      ? { id: order.seller.id, name: order.seller.name }
+      : undefined,
+    foodListing: order.foodListing
+      ? {
+          photoUrl: order.foodListing.photoUrl,
+          pickupPoint: order.foodListing.pickupPoint,
+        }
+      : undefined,
+  };
+}
+
+// Place a pre-order. The stock is taken in the same transaction, so two
+// students cannot buy the last portion at the same time.
+app.post("/api/orders", requireLogin, async (req, res) => {
+  try {
+    const foodListingId = Number(req.body.foodListingId);
+    const quantity = Number(req.body.quantity);
+
+    if (
+      !Number.isInteger(foodListingId) ||
+      !Number.isInteger(quantity) ||
+      quantity < 1
+    ) {
+      return res
+        .status(400)
+        .json({ error: "Choose an item and a whole quantity." });
+    }
+
+    const listing = await prisma.foodListing.findUnique({
+      where: { id: foodListingId },
+    });
+
+    if (!listing) {
+      return res
+        .status(404)
+        .json({ error: "That food listing no longer exists." });
+    }
+
+    if (listing.sellerId === req.session.user.id) {
+      return res.status(400).json({ error: "You cannot order your own food." });
+    }
+
+    if (listingStatus(listing) !== "OPEN") {
+      return res
+        .status(400)
+        .json({ error: "This listing is closed or sold out." });
+    }
+
+    if (quantity > listing.maxPerOrder) {
+      return res.status(400).json({
+        error: `You can order at most ${listing.maxPerOrder} per order.`,
+      });
+    }
+
+    // A student who missed pickups is blocked from ordering for a while.
+    const student = await prisma.user.findUnique({
+      where: { id: req.session.user.id },
+    });
+
+    if (student.blockedUntil && student.blockedUntil > new Date()) {
+      return res.status(403).json({
+        error:
+          "Your account is blocked from ordering until " +
+          new Date(student.blockedUntil).toLocaleString() +
+          ".",
+      });
+    }
+
+    const settings = await getSettings();
+    const totalAmount = roundMoney(quantity * listing.price);
+    const platformFee = roundMoney(
+      (totalAmount * (settings.platformFeePercent ?? 5)) / 100
+    );
+
+    // Retry only if the 6-digit code happens to be taken already.
+    for (let attempt = 0; attempt < 5; attempt++) {
+      try {
+        const order = await prisma.$transaction(async (tx) => {
+          const taken = await tx.foodListing.updateMany({
+            where: {
+              id: listing.id,
+              status: "OPEN",
+              quantityLeft: { gte: quantity },
+              orderCutoff: { gt: new Date() },
+            },
+            data: { quantityLeft: { decrement: quantity } },
+          });
+
+          if (taken.count === 0) {
+            return null;
+          }
+
+          return tx.foodOrder.create({
+            data: {
+              studentId: student.id,
+              sellerId: listing.sellerId,
+              foodListingId: listing.id,
+              itemName: listing.name,
+              quantity,
+              unitPrice: listing.price,
+              totalAmount,
+              platformFee,
+              handoverCode: makeHandoverCode(),
+              status: "PLACED",
+              pickupStart: listing.pickupStart,
+              pickupEnd: listing.pickupEnd,
+            },
+            include: { seller: { select: { id: true, name: true } } },
+          });
+        });
+
+        if (!order) {
+          return res.status(409).json({
+            error: "Sorry, not enough portions left. Try a smaller quantity.",
+          });
+        }
+
+        return res.status(201).json({ order: publicOrder(order) });
+      } catch (error) {
+        if (error.code === "P2002") continue;
+        throw error;
+      }
+    }
+
+    res
+      .status(500)
+      .json({ error: "Could not create the order. Please try again." });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Could not place the order." });
+  }
+});
+
+// The logged-in student's own orders, newest first.
+app.get("/api/my-orders", requireLogin, async (req, res) => {
+  try {
+    const orders = await prisma.foodOrder.findMany({
+      where: { studentId: req.session.user.id },
+      orderBy: { placedAt: "desc" },
+      include: {
+        seller: { select: { id: true, name: true } },
+        foodListing: { select: { photoUrl: true, pickupPoint: true } },
+      },
+    });
+
+    res.json({ orders: orders.map(publicOrder) });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Could not load your orders." });
+  }
+});
+
+// Cancel an order before the pickup window starts and put the stock back.
+app.patch("/api/orders/:id/cancel", requireLogin, async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const order = await prisma.foodOrder.findUnique({ where: { id } });
+
+    if (!order || order.studentId !== req.session.user.id) {
+      return res.status(404).json({ error: "Order not found." });
+    }
+
+    if (order.status !== "PLACED") {
+      return res
+        .status(400)
+        .json({ error: "Only orders that are still waiting can be cancelled." });
+    }
+
+    if (new Date(order.pickupStart) <= new Date()) {
+      return res.status(400).json({
+        error: "The pickup window has started, so this order cannot be cancelled.",
+      });
+    }
+
+    await prisma.$transaction([
+      prisma.foodOrder.update({ where: { id }, data: { status: "CANCELLED" } }),
+      prisma.foodListing.update({
+        where: { id: order.foodListingId },
+        data: { quantityLeft: { increment: order.quantity } },
+      }),
+    ]);
+
+    res.json({ ok: true });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Could not cancel the order." });
+  }
+});
+
+// Every order that belongs to the logged-in seller.
+app.get("/api/seller/orders", requireSeller, async (req, res) => {
+  try {
+    const orders = await prisma.foodOrder.findMany({
+      where: { sellerId: req.session.user.id },
+      orderBy: { pickupStart: "asc" },
+      include: {
+        student: { select: { id: true, name: true, email: true } },
+        foodListing: { select: { photoUrl: true, pickupPoint: true } },
+      },
+    });
+
+    res.json({ orders: orders.map(publicOrder) });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Could not load the orders." });
+  }
+});
+
+// The seller types the student's 6-digit code at handover.
+app.patch("/api/seller/orders/:id/verify", requireSeller, async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const code = String(req.body.code || "").trim();
+
+    const order = await prisma.foodOrder.findUnique({ where: { id } });
+
+    if (!order || order.sellerId !== req.session.user.id) {
+      return res.status(404).json({ error: "Order not found." });
+    }
+
+    if (order.status !== "PLACED") {
+      return res
+        .status(400)
+        .json({ error: "This order is already completed or closed." });
+    }
+
+    if (!/^\d{6}$/.test(code)) {
+      return res
+        .status(400)
+        .json({ error: "Enter the 6-digit handover code." });
+    }
+
+    if (code !== order.handoverCode) {
+      return res
+        .status(400)
+        .json({ error: "That code does not match this order." });
+    }
+
+    const completed = await prisma.foodOrder.update({
+      where: { id },
+      data: { status: "COMPLETED", completedAt: new Date() },
+    });
+
+    res.json({ order: publicOrder(completed) });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Could not complete the order." });
+  }
+});
+
+// The student never collected. Counts towards the buyer no-show block.
+app.patch(
+  "/api/seller/orders/:id/no-show",
+  requireSeller,
+  async (req, res) => {
+    try {
+      const id = Number(req.params.id);
+
+      const order = await prisma.foodOrder.findUnique({ where: { id } });
+
+      if (!order || order.sellerId !== req.session.user.id) {
+        return res.status(404).json({ error: "Order not found." });
+      }
+
+      if (order.status !== "PLACED") {
+        return res
+          .status(400)
+          .json({ error: "This order is already completed or closed." });
+      }
+
+      if (new Date(order.pickupEnd) > new Date()) {
+        return res.status(400).json({
+          error: "You can only mark a no-show after the pickup window ends.",
+        });
+      }
+
+      const settings = await getSettings();
+
+      const result = await prisma.$transaction(async (tx) => {
+        const student = await tx.user.findUnique({
+          where: { id: order.studentId },
+        });
+
+        const missedCount = (student.missedPickupCount || 0) + 1;
+        const limit = settings.buyerNoShowLimit ?? 3;
+        const blockDays = settings.buyerBlockDays ?? 7;
+
+        const blockedUntil =
+          missedCount >= limit
+            ? new Date(Date.now() + blockDays * 24 * 60 * 60 * 1000)
+            : student.blockedUntil;
+
+        const updated = await tx.foodOrder.update({
+          where: { id },
+          data: { status: "NO_SHOW", noShowAt: new Date() },
+        });
+
+        await tx.noShowLog.create({
+          data: {
+            studentId: student.id,
+            orderRef: `ORDER-${order.id}`,
+            recordedBy: order.sellerId,
+          },
+        });
+
+        await tx.user.update({
+          where: { id: student.id },
+          data: { missedPickupCount: missedCount, blockedUntil },
+        });
+
+        return { order: updated, student, missedCount, limit, blockedUntil };
+      });
+
+      // Same log table the dispute feature uses for its emails.
+      const reason =
+        result.missedCount >= result.limit
+          ? `Your account is blocked from ordering until ${new Date(
+              result.blockedUntil
+            ).toLocaleString()} after ${result.missedCount} missed pickups.`
+          : `You have missed ${result.missedCount} pickup(s).`;
+
+      await prisma.notificationLog.create({
+        data: {
+          userId: result.student.id,
+          emailTo: result.student.email,
+          subject: "CampusBazaar: pickup missed",
+          body: `Hello ${result.student.name},\n\nOrder ORDER-${order.id} was not collected during the pickup window.\n\n${reason}`,
+        },
+      });
+
+      res.json({ order: publicOrder(result.order) });
+    } catch (error) {
+      console.error(error);
+      res.status(500).json({ error: "Could not record the no-show." });
+    }
+  }
+);
 
 // ---------- Book listing API ----------
 
