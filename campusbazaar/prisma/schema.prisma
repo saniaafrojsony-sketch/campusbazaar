@@ -27,6 +27,8 @@ model User {
   reportsFiled      DisputeReport[] @relation("ReporterReports")
   reportsReceived   DisputeReport[] @relation("SellerReports")
   managedStalls     FairStall[]     @relation("ClubRepStalls")
+  studentOrders     FoodOrder[]     @relation("StudentOrders")
+  sellerOrders      FoodOrder[]     @relation("SellerOrders")
 }
 
 // One row (id = 1) holds the limits the admin controls.
@@ -80,6 +82,8 @@ model FoodListing {
   status       String   @default("OPEN")
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+
+  orders       FoodOrder[]
 
   @@index([sellerId])
   @@index([category])
@@ -207,4 +211,39 @@ model NotificationLog {
   sentAt  DateTime @default(now())
 
   @@index([userId])
+}
+
+// One row per food pre-order. It carries the numbers the later seller
+// dashboard and rating features need, so nothing has to be recalculated.
+model FoodOrder {
+  id            Int         @id @default(autoincrement())
+  studentId     Int
+  student       User        @relation("StudentOrders", fields: [studentId], references: [id], onDelete: Cascade)
+  sellerId      Int
+  seller        User        @relation("SellerOrders", fields: [sellerId], references: [id], onDelete: Cascade)
+  foodListingId Int
+  foodListing   FoodListing @relation(fields: [foodListingId], references: [id], onDelete: Cascade)
+
+  // Copy of the listing name at order time, so editing the listing later
+  // does not rewrite history.
+  itemName      String
+  quantity      Int
+  unitPrice     Float
+  totalAmount   Float
+  platformFee   Float       @default(0)
+
+  // Shown to the student in My Orders and typed in by the seller at handover.
+  handoverCode  String      @unique
+  // PLACED, COMPLETED, NO_SHOW or CANCELLED.
+  status        String      @default("PLACED")
+
+  pickupStart   DateTime
+  pickupEnd     DateTime
+  placedAt      DateTime    @default(now())
+  completedAt   DateTime?
+  noShowAt      DateTime?
+
+  @@index([studentId])
+  @@index([sellerId, pickupStart])
+  @@index([status])
 }

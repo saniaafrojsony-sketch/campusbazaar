@@ -2,17 +2,33 @@ const form = document.getElementById("filter-form");
 const list = document.getElementById("food-list");
 const empty = document.getElementById("empty");
 const resultCount = document.getElementById("result-count");
+const message = document.getElementById("message");
 
 let foods = [];
+let currentUser = null;
 
 // ---------- Helpers ----------
 
-async function api(url) {
-  const response = await fetch(url);
+function showMessage(text, type = "error") {
+  message.textContent = text;
+  message.className = "message" + (type === "success" ? " success" : "");
+}
+
+function hideMessage() {
+  message.className = "message hidden";
+}
+
+async function api(url, options = {}) {
+  const response = await fetch(url, {
+    headers: { "Content-Type": "application/json" },
+    ...options,
+  });
   const data = await response.json().catch(() => ({}));
 
   if (!response.ok) {
-    throw new Error(data.error || "Something went wrong.");
+    const error = new Error(data.error || "Something went wrong.");
+    error.status = response.status;
+    throw error;
   }
 
   return data;
@@ -46,10 +62,17 @@ function categoryLabel(category) {
   return "Other";
 }
 
+// Allergens in this item that are saved in the student's own profile.
+function matchingAllergens(food) {
+  const mine = (currentUser && currentUser.allergens) || [];
+  return (food.allergens || []).filter((item) => mine.includes(item));
+}
+
 // ---------- Cards ----------
 
 function cardHtml(food) {
   const soldOut = food.status === "SOLD_OUT";
+  const matches = matchingAllergens(food);
 
   const photo = food.photoUrl
     ? '<img class="food-photo" src="' +
@@ -69,11 +92,30 @@ function cardHtml(food) {
       "</p>"
     : "";
 
+  const warning = matches.length
+    ? '<p class="warning">This item contains ' +
+      escapeHtml(matches.join(", ")) +
+      ", which you saved as your allergen.</p>"
+    : "";
+
   const badge = soldOut
     ? '<span class="badge badge-sold-out">Sold out</span>'
     : '<span class="badge badge-open">' +
       food.quantityLeft +
       " left</span>";
+
+  const orderBox = soldOut
+    ? ""
+    : '<div class="card-actions">' +
+      '<input class="qty-input" type="number" min="1" max="' +
+      food.maxPerOrder +
+      '" value="1" aria-label="Quantity" data-qty="' +
+      food.id +
+      '" />' +
+      '<button type="button" class="small" data-action="order" data-id="' +
+      food.id +
+      '">Pre-order</button>' +
+      "</div>";
 
   return (
     '<article class="food-card">' +
@@ -92,6 +134,7 @@ function cardHtml(food) {
     tags +
     "</p>" +
     allergens +
+    warning +
     (food.consumeWithinHours
       ? '<p class="muted">Eat within ' +
         food.consumeWithinHours +
@@ -115,6 +158,7 @@ function cardHtml(food) {
     '<p class="muted">Seller: ' +
     escapeHtml(food.seller ? food.seller.name : "Unknown") +
     "</p>" +
+    orderBox +
     "</div>" +
     "</article>"
   );
@@ -132,7 +176,9 @@ function renderFoods() {
   empty.classList.toggle("hidden", visible.length > 0);
 
   resultCount.textContent =
-    visible.length === 1 ? "1 listing found" : visible.length + " listings found";
+    visible.length === 1
+      ? "1 listing found"
+      : visible.length + " listings found";
 
   if (visible.length === 0) {
     empty.textContent = "No food matches your filters yet.";
@@ -141,7 +187,6 @@ function renderFoods() {
 
 async function loadFoods() {
   const params = new URLSearchParams();
-
   const text = (name) => form.elements.namedItem(name).value.trim();
 
   if (text("q")) params.set("q", text("q"));
@@ -176,6 +221,83 @@ async function loadFoods() {
   }
 }
 
+// ---------- Order ----------
+
+async function placeOrder(id) {
+  const food = foods.find((item) => item.id === id);
+  if (!food) return;
+
+  const input = list.querySelector('input[data-qty="' + id + '"]');
+  const quantity = Number(input ? input.value : 1);
+
+  if (!Number.isInteger(quantity) || quantity < 1) {
+    showMessage("Choose a whole quantity of at least 1.");
+    return;
+  }
+
+  if (quantity > food.maxPerOrder) {
+    showMessage("This seller allows at most " + food.maxPerOrder + " per order.");
+    return;
+  }
+
+  if (quantity > food.quantityLeft) {
+    showMessage("Only " + food.quantityLeft + " left.");
+    return;
+  }
+
+  // Requirement: warn before ordering when the item has a saved allergen.
+  const matches = matchingAllergens(food);
+  if (matches.length) {
+    const ok = confirm(
+      "Warning: " +
+        food.name +
+        " contains " +
+        matches.join(", ") +
+        ", which is saved in your allergen profile.\n\nOrder anyway?"
+    );
+    if (!ok) return;
+  }
+
+  hideMessage();
+
+  try {
+    const data = await api("/api/orders", {
+      method: "POST",
+      body: JSON.stringify({ foodListingId: id, quantity }),
+    });
+
+    showMessage(
+      "Order placed. Your handover code is " +
+        data.order.handoverCode +
+        ". See it any time under My orders.",
+      "success"
+    );
+
+    await loadFoods();
+  } catch (error) {
+    if (error.status === 401) {
+      location.href = "/login";
+      return;
+    }
+    showMessage(error.message);
+    await loadFoods();
+  }
+}
+
+list.addEventListener("click", async (event) => {
+  const button = event.target.closest('button[data-action="order"]');
+  if (!button) return;
+
+  button.disabled = true;
+  try {
+    await placeOrder(Number(button.dataset.id));
+  } finally {
+    button.disabled = false;
+  }
+});
+
+// ---------- Filters ----------
+
 form.addEventListener("submit", (event) => {
   event.preventDefault();
   loadFoods();
@@ -188,4 +310,15 @@ document.getElementById("reset-btn").addEventListener("click", () => {
   loadFoods();
 });
 
-loadFoods();
+// ---------- Start ----------
+
+(async () => {
+  try {
+    const data = await api("/api/me");
+    currentUser = data.user;
+  } catch (error) {
+    currentUser = null;
+  }
+
+  await loadFoods();
+})();
