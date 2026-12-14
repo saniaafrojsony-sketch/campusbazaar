@@ -25,7 +25,8 @@ Follow these steps in order:
 3. Switch to the branch with all the current work:
 
    ```bash
-   git checkout integration/all
+   git checkout main
+   git pull
    ```
 
 4. Go into the real app folder:
@@ -78,6 +79,9 @@ Follow these steps in order:
 
     - Home: http://localhost:3000
     - Portal: http://localhost:3000/portal
+    - Food search: http://localhost:3000/food
+    - My orders (6-digit handover code): http://localhost:3000/my-orders
+    - My profile (saved allergens): http://localhost:3000/profile
     - Books: http://localhost:3000/books
     - Seller food dashboard: http://localhost:3000/seller/dashboard
     - Seller book listings: http://localhost:3000/seller/books
@@ -92,7 +96,9 @@ Follow these steps in order:
     admin@campusbazaar.test / admin123
     ```
 
-    To test as a student or seller, click **Register** on the login page.
+    To test as a student or seller, click **Register** on the login page. Food
+    pre-ordering needs two accounts: register one **seller** to create a
+    listing, and one **student** to order it.
 
 To stop the server, press `Ctrl + C` in the terminal.
 
@@ -117,7 +123,7 @@ The Vite dev server proxies `/api` requests to `http://localhost:5000`.
 ## Structure
 
 ```text
-campusbazaar/   Real Express app with database, auth, food, books, fairs, disputes
+campusbazaar/   Real Express app with database, auth, food search and pre-orders, books, fairs, disputes
 client/         React prototype frontend (visual only)
 server/         Express mock API for the prototype
 ```
