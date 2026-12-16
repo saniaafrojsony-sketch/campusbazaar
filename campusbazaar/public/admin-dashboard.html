@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CampusBazaar – Admin dashboard</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <strong class="brand">CampusBazaar</strong>
+      <span class="muted">Admin dashboard</span>
+      <span class="spacer"></span>
+      <span id="who" class="muted"></span>
+      <a href="/admin/payments">Payments queue</a>
+      <a href="/admin/settings">Platform settings</a>
+      <a href="/disputes">Disputes</a>
+      <a href="/portal">Portal</a>
+      <button id="logout-btn" class="secondary small" type="button">
+        Log out
+      </button>
+    </header>
+
+    <main class="dash">
+      <p id="message" class="message hidden"></p>
+
+      <section id="not-admin" class="panel hidden">
+        <h2>Admin access only</h2>
+        <p>You are logged in, but this page is for the admin account.</p>
+        <a class="button" href="/login">Log in as the admin</a>
+      </section>
+
+      <div id="dash-body" class="hidden">
+        <section class="panel">
+          <div class="section-head">
+            <div>
+              <h1>Platform overview</h1>
+              <p class="muted" id="role-breakdown">Loading summary...</p>
+            </div>
+            <div class="form-actions">
+              <a class="button small" href="/admin/payments">
+                Payments queue
+              </a>
+              <a class="button secondary small" href="/admin/settings">
+                Platform settings
+              </a>
+            </div>
+          </div>
+
+          <div class="feature-grid">
+            <div class="stat-card">
+              <strong id="stat-users">0</strong>
+              <span>Total users</span>
+            </div>
+            <div class="stat-card">
+              <strong id="stat-listings">0</strong>
+              <span>Active listings</span>
+            </div>
+            <div class="stat-card">
+              <strong id="stat-orders">0</strong>
+              <span>Orders</span>
+            </div>
+            <div class="stat-card">
+              <strong id="stat-reports">0</strong>
+              <span>Open reports</span>
+            </div>
+            <div class="stat-card">
+              <strong id="stat-fees">0 BDT</strong>
+              <span>Fee income</span>
+            </div>
+            <div class="stat-card">
+              <strong id="stat-queue">0</strong>
+              <span>Awaiting authorization</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <h2>Monthly analytics (last 6 months)</h2>
+          <div class="table-wrap">
+            <table class="ledger-table">
+              <thead>
+                <tr>
+                  <th>Month</th>
+                  <th>Settled payments</th>
+                  <th>Completed food orders</th>
+                  <th>Gross payment volume</th>
+                  <th>Platform fee income</th>
+                </tr>
+              </thead>
+              <tbody id="monthly-body"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <div class="two-col">
+          <section class="panel">
+            <h2>Top sellers &amp; earners</h2>
+            <p id="empty-sellers" class="muted hidden">
+              No completed sales or released payouts yet.
+            </p>
+            <ol id="top-sellers-list" class="ranked-list"></ol>
+          </section>
+
+          <section class="panel">
+            <h2>Most popular categories &amp; courses</h2>
+            <p id="empty-categories" class="muted hidden">
+              No food or book listings posted yet.
+            </p>
+            <ol id="popular-categories-list" class="ranked-list"></ol>
+          </section>
+        </div>
+      </div>
+    </main>
+
+    <script src="/bell.js"></script>
+    <script src="/admin-dashboard.js"></script>
+  </body>
+</html>
