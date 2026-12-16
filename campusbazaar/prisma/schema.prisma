@@ -52,6 +52,7 @@ model User {
   rentedBooks       BookRental[]      @relation("BookRenterRentals")
   swapPosts         SwapPost[]
   swapParticipations SwapParticipant[]
+  notifications     Notification[]
 }
 
 // One row (id = 1) holds the limits the admin controls.
@@ -426,4 +427,22 @@ model SwapParticipant {
 
   @@index([cycleId])
   @@index([userId])
+}
+
+// ---------- Feature: Notifications (Ratul) ----------
+model Notification {
+  id          Int      @id @default(autoincrement())
+  userId      Int
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category    String
+  title       String
+  message     String
+  dedupeKey   String
+  emailQueued Boolean  @default(false)
+  read        Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  @@unique([userId, dedupeKey])
+  @@index([userId, read])
+  @@index([userId, createdAt])
 }

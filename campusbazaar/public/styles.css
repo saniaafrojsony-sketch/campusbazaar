@@ -809,4 +809,58 @@ button.small {
 
 .panel > h3:first-of-type {
   margin-top: 8px;
+
+/* ---------- Notifications & bell ---------- */
+
+.notif-bell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.notif-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--danger);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.notif-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.notif-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.notif-card.unread {
+  border-left: 4px solid var(--accent);
+  background: #f8faff;
+}
+
+.notif-card p {
+  margin: 0;
+}
+
+.notif-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
 }
