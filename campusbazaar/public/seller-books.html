@@ -87,6 +87,23 @@
             </label>
 
             <label>
+              Pickup point (optional)
+              <input
+                name="pickupPoint"
+                type="text"
+                list="book-pickup-points"
+                maxlength="60"
+                placeholder="Library gate"
+              />
+              <datalist id="book-pickup-points">
+                <option value="Campus"></option>
+                <option value="Library gate"></option>
+                <option value="Canteen"></option>
+                <option value="Dorm gate"></option>
+              </datalist>
+            </label>
+
+            <label>
               Original price (BDT)
               <input
                 name="originalPrice"
@@ -156,6 +173,7 @@
       </div>
     </main>
 
+    <script src="/bell.js"></script>
     <script src="/seller-books.js"></script>
   </body>
 </html>

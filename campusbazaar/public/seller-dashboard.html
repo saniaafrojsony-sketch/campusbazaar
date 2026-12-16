@@ -12,6 +12,8 @@
       <span class="muted">Seller dashboard</span>
       <span class="spacer"></span>
       <span id="who" class="muted"></span>
+      <a href="/fairs/bookings">Stall bookings</a>
+      <a href="/fairs/leaderboard">Fair leaderboard</a>
       <a href="/seller/books">My book listings</a>
       <a href="/portal">Portal</a>
       <button id="logout-btn" class="secondary small" type="button">
@@ -29,6 +31,18 @@
       </section>
 
       <div id="dash-body" class="hidden">
+        <section class="panel">
+          <h2>My seller trust</h2>
+          <p class="muted">
+            Students see these numbers on your listings and public seller
+            profile.
+          </p>
+          <div id="trust-summary" class="feature-grid"></div>
+          <p>
+            <a id="public-profile-link" href="/sellers/0">View public seller profile</a>
+          </p>
+        </section>
+
         <section class="panel">
           <h2 id="form-title">Create a food listing</h2>
 
@@ -78,15 +92,90 @@
               />
             </label>
 
-            <label class="span-2">
-              Allergens (optional)
+            <label>
+              Category
+              <select name="category" required>
+                <option value="MAIN">Main dish</option>
+                <option value="SNACK">Snack</option>
+                <option value="DESSERT">Dessert</option>
+                <option value="DRINK">Drink</option>
+                <option value="OTHER">Other</option>
+              </select>
+            </label>
+
+            <label>
+              Pickup point
               <input
-                name="allergens"
+                name="pickupPoint"
                 type="text"
-                maxlength="200"
-                placeholder="peanuts, dairy, gluten"
+                list="pickup-points"
+                maxlength="60"
+                placeholder="Canteen counter"
+                value="Campus"
+                required
+              />
+              <datalist id="pickup-points">
+                <option value="Campus"></option>
+                <option value="Canteen"></option>
+                <option value="Library gate"></option>
+                <option value="Dorm gate"></option>
+              </datalist>
+            </label>
+
+            <label>
+              Max per order
+              <input
+                name="maxPerOrder"
+                type="number"
+                min="1"
+                max="50"
+                step="1"
+                value="5"
+                required
               />
             </label>
+
+            <label>
+              Consume within (hours, optional)
+              <input
+                name="consumeWithinHours"
+                type="number"
+                min="1"
+                max="168"
+                step="1"
+                placeholder="e.g. 4"
+              />
+            </label>
+
+            <div class="span-2">
+              Allergens (optional)
+              <div class="check-row">
+                <label class="inline">
+                  <input name="allergens" type="checkbox" value="nuts" /> Nuts
+                </label>
+                <label class="inline">
+                  <input name="allergens" type="checkbox" value="dairy" /> Dairy
+                </label>
+                <label class="inline">
+                  <input name="allergens" type="checkbox" value="gluten" /> Gluten
+                </label>
+                <label class="inline">
+                  <input name="allergens" type="checkbox" value="egg" /> Egg
+                </label>
+                <label class="inline">
+                  <input name="allergens" type="checkbox" value="soy" /> Soy
+                </label>
+                <label class="inline">
+                  <input name="allergens" type="checkbox" value="shellfish" /> Shellfish
+                </label>
+                <label class="inline">
+                  <input name="allergens" type="checkbox" value="fish" /> Fish
+                </label>
+                <label class="inline">
+                  <input name="allergens" type="checkbox" value="sesame" /> Sesame
+                </label>
+              </div>
+            </div>
 
             <div class="span-2 check-row">
               <label class="inline">
@@ -136,6 +225,16 @@
         </section>
 
         <section class="panel">
+          <h2>Orders</h2>
+          <p class="muted">
+            Type the student's 6-digit handover code when they collect. Mark a
+            no-show only after the pickup window has ended.
+          </p>
+          <p id="empty-orders" class="muted hidden">No orders yet.</p>
+          <div id="orders-list" class="listing-grid"></div>
+        </section>
+
+        <section class="panel">
           <h2>History</h2>
           <p class="muted">
             Listings move here after the cutoff passes, they sell out, or you
@@ -147,6 +246,7 @@
       </div>
     </main>
 
+    <script src="/bell.js"></script>
     <script src="/seller-dashboard.js"></script>
   </body>
 </html>

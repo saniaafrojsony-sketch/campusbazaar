@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CampusBazaar – Payments &amp; Ledger</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header class="topbar no-print">
+      <strong class="brand">CampusBazaar</strong>
+      <span class="muted">Payments &amp; Ledger</span>
+      <span class="spacer"></span>
+      <span id="who" class="muted"></span>
+      <a id="admin-queue-link" class="hidden" href="/admin/payments">
+        Authorizer queue
+      </a>
+      <a href="/books">Books</a>
+      <a href="/portal">Portal</a>
+      <button id="logout-btn" class="secondary small" type="button">
+        Log out
+      </button>
+    </header>
+
+    <main class="dash">
+      <p id="message" class="message hidden no-print"></p>
+
+      <section id="not-logged-in" class="panel hidden">
+        <h2>You are not logged in</h2>
+        <p>Log in to manage payments, view your ledger and export statements.</p>
+        <a class="button" href="/login">Log in</a>
+      </section>
+
+      <div id="payments-body" class="hidden">
+        <section class="panel">
+          <h1>Payment tracker &amp; personal ledger</h1>
+          <p class="muted">
+            Safe task payments between students with admin escrow authorization
+            for bKash and verified receipts for cash.
+          </p>
+
+          <div class="feature-grid" style="margin-top: 14px;">
+            <div class="stat-card">
+              <strong id="sum-owe">0 BDT</strong>
+              <span>You owe (pending)</span>
+            </div>
+            <div class="stat-card">
+              <strong id="sum-owed">0 BDT</strong>
+              <span>You are owed (net)</span>
+            </div>
+            <div class="stat-card">
+              <strong id="sum-net">0 BDT</strong>
+              <span>Net earnings (after fee)</span>
+            </div>
+            <div class="stat-card">
+              <strong id="sum-escrow">0 BDT</strong>
+              <span>Held in escrow</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel no-print">
+          <h2>New task payment</h2>
+          <p class="muted">
+            Create a payment where you are the payer. Reserving a book on the
+            Books page also creates a payment task here automatically.
+          </p>
+
+          <form id="payment-form" class="form-grid">
+            <label>
+              Earner (recipient)
+              <select name="earnerId" id="earner-select" required>
+                <option value="">Select recipient...</option>
+              </select>
+            </label>
+
+            <label>
+              Task type
+              <select name="taskType" required>
+                <option value="TUTORING_HELP">Paid help / tutoring</option>
+                <option value="BOOK_PURCHASE">Book or item purchase</option>
+                <option value="FOOD_ORDER">Food order</option>
+                <option value="RENTAL">Book rental</option>
+                <option value="SWAP_TOPUP">Swap value top-up</option>
+                <option value="STALL_BOOKING">Club stall booking</option>
+              </select>
+            </label>
+
+            <label class="span-2">
+              Task description
+              <input
+                name="taskLabel"
+                type="text"
+                maxlength="120"
+                placeholder="CSE471 tutoring session (2 hours)"
+                required
+              />
+            </label>
+
+            <label>
+              Amount (BDT)
+              <input
+                name="amount"
+                type="number"
+                min="1"
+                max="500000"
+                step="1"
+                placeholder="600"
+                required
+              />
+            </label>
+
+            <label>
+              Method
+              <select name="method" id="method-select">
+                <option value="BKASH">bKash (escrow)</option>
+                <option value="CASH">Cash handover</option>
+              </select>
+            </label>
+
+            <label id="trx-wrap">
+              bKash Transaction ID (optional now, or submit later)
+              <input
+                name="bkashTrxId"
+                type="text"
+                maxlength="40"
+                placeholder="BKS98234X1"
+              />
+            </label>
+
+            <label>
+              Notes (optional)
+              <input
+                name="notes"
+                type="text"
+                maxlength="200"
+                placeholder="Optional note"
+              />
+            </label>
+
+            <div class="span-2 form-actions">
+              <button type="submit" id="create-pay-btn">Create payment</button>
+            </div>
+          </form>
+        </section>
+
+        <section class="panel">
+          <div class="section-head">
+            <h2>Transaction ledger</h2>
+            <div class="form-actions no-print">
+              <a id="export-csv-link" class="button secondary small" href="/api/payments/export.csv">
+                Export CSV
+              </a>
+              <button id="print-btn" type="button" class="secondary small">
+                Print / PDF
+              </button>
+            </div>
+          </div>
+
+          <form id="filter-form" class="form-grid no-print" style="margin-bottom: 16px;">
+            <label>
+              Status
+              <select name="status">
+                <option value="">All statuses</option>
+                <option value="PENDING">Pending</option>
+                <option value="HELD">Held</option>
+                <option value="AUTHORIZED">Authorized</option>
+                <option value="RELEASED">Released</option>
+                <option value="REFUNDED">Refunded</option>
+                <option value="DISPUTED">Disputed</option>
+              </select>
+            </label>
+
+            <label>
+              Task type
+              <select name="taskType">
+                <option value="">All task types</option>
+                <option value="BOOK_PURCHASE">Book purchase</option>
+                <option value="FOOD_ORDER">Food order</option>
+                <option value="RENTAL">Rental</option>
+                <option value="SWAP_TOPUP">Swap top-up</option>
+                <option value="STALL_BOOKING">Stall booking</option>
+                <option value="TUTORING_HELP">Tutoring / help</option>
+                <option value="ADJUSTMENT">Adjustment</option>
+              </select>
+            </label>
+
+            <label>
+              Month
+              <input name="month" type="month" />
+            </label>
+
+            <div class="form-actions" style="align-items: flex-end;">
+              <button type="submit" class="small">Filter</button>
+              <button type="button" id="reset-filter-btn" class="secondary small">
+                Reset
+              </button>
+            </div>
+          </form>
+
+          <p id="empty-ledger" class="muted hidden">
+            No transactions match your filters yet.
+          </p>
+
+          <div class="table-wrap">
+            <table class="ledger-table">
+              <thead>
+                <tr>
+                  <th>ID / Date</th>
+                  <th>Task</th>
+                  <th>Payer &rarr; Earner</th>
+                  <th>Method</th>
+                  <th>Gross / Fee / Net</th>
+                  <th>Status</th>
+                  <th class="no-print">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="ledger-body"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <script src="/bell.js"></script>
+    <script src="/payments.js"></script>
+  </body>
+</html>
