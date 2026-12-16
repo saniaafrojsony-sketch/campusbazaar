@@ -3,9 +3,16 @@ require("dotenv").config();
 const express = require("express");
 const path = require("path");
 const crypto = require("crypto");
-const session = require("express-session");
+const cookieSession = require("cookie-session");
 const bcrypt = require("bcryptjs");
 const prisma = require("./db");
+const {
+  computeTrustStats,
+  getTrustSettings,
+  refreshSellerTrust,
+  refreshSellerTrustIfSellerLike,
+  refreshAllSellersTrust,
+} = require("./trust");
 const { notify } = require("./lib/notify");
 const { notifyWishlistMatchesForBook } = require("./lib/wishlist");
 
@@ -27,6 +34,7 @@ const DEFAULT_SETTINGS = {
   goodFactor: 0.6,
   fairFactor: 0.4,
   defaultMaxPerOrder: 5,
+ feature/admin-dashboard-ratul
   platformFeePercent: 5,
   lateFeePerDay: 25,
   lowTrustThreshold: 62,
@@ -39,6 +47,14 @@ const DEFAULT_SETTINGS = {
   trustWeightMissed: 10,
   bulkDiscountTiers: DEFAULT_BULK_TIERS,
   paymentUnconfirmedDays: 3,
+
+  trustWeightRating: 60,
+  trustWeightCompleted: 20,
+  trustWeightReports: 10,
+  trustWeightMissed: 10,
+  trustCompletedTarget: 20,
+  trustAlertThreshold: 60,
+ main
 };
 
 const FOOD_CATEGORIES = ["MAIN", "SNACK", "DESSERT", "DRINK", "OTHER"];
@@ -61,17 +77,17 @@ const ALLERGENS = [
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
 
+app.set("trust proxy", 1);
+
 app.use(
-  session({
-    secret: process.env.SESSION_SECRET || "dev-secret",
-    resave: false,
-    saveUninitialized: false,
-    cookie: {
-      httpOnly: true,
-      sameSite: "lax",
-      maxAge: 1000 * 60 * 60 * 24 * 7, // one week
-    },
-  })
+  cookieSession({
+    name: "campusbazaar.sid",
+    keys: [process.env.SESSION_SECRET || "dev-secret"],
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    maxAge: 1000 * 60 * 60 * 24 * 7,
+  }),
 );
 
 app.use(express.static(path.join(__dirname, "public")));
@@ -79,7 +95,9 @@ app.use(express.static(path.join(__dirname, "public")));
 // ---------- Small helpers ----------
 
 function cleanEmail(value) {
-  return String(value || "").trim().toLowerCase();
+  return String(value || "")
+    .trim()
+    .toLowerCase();
 }
 
 // Never send the password hash to the browser.
@@ -90,6 +108,12 @@ function publicUser(user) {
     email: user.email,
     role: user.role,
     allergens: user.allergens || [],
+    isSuspended: Boolean(user.isSuspended),
+    clubName: user.clubName || null,
+    clubRepApproved: Boolean(user.clubRepApproved),
+    trustScore: user.trustScore,
+    averageRating: user.averageRating || 0,
+    ratingCount: user.ratingCount || 0,
   };
 }
 
@@ -135,6 +159,7 @@ function publicSettings(settings) {
     : DEFAULT_BULK_TIERS;
 
   return {
+ feature/admin-dashboard-ratul
     minFoodPrice: settings.minFoodPrice ?? DEFAULT_SETTINGS.minFoodPrice,
     maxFoodPrice: settings.maxFoodPrice ?? DEFAULT_SETTINGS.maxFoodPrice,
     weeklyPriceDropPercent:
@@ -165,6 +190,21 @@ function publicSettings(settings) {
     bulkDiscountTiers: tiers,
     paymentUnconfirmedDays:
       settings.paymentUnconfirmedDays ?? DEFAULT_SETTINGS.paymentUnconfirmedDays,
+
+    minFoodPrice: settings.minFoodPrice,
+    maxFoodPrice: settings.maxFoodPrice,
+    weeklyPriceDropPercent: settings.weeklyPriceDropPercent,
+    likeNewFactor: settings.likeNewFactor,
+    goodFactor: settings.goodFactor,
+    fairFactor: settings.fairFactor,
+    defaultMaxPerOrder: settings.defaultMaxPerOrder ?? 5,
+    trustWeightRating: settings.trustWeightRating ?? 60,
+    trustWeightCompleted: settings.trustWeightCompleted ?? 20,
+    trustWeightReports: settings.trustWeightReports ?? 10,
+    trustWeightMissed: settings.trustWeightMissed ?? 10,
+    trustCompletedTarget: settings.trustCompletedTarget ?? 20,
+    trustAlertThreshold: settings.trustAlertThreshold ?? 60,
+ main
   };
 }
 
@@ -193,7 +233,9 @@ function readBookInput(body, settings) {
   const title = String(body.title || "").trim();
   const photoUrl = String(body.photoUrl || "").trim();
   const itemType = String(body.itemType || "BOOK").toUpperCase();
-  const courseCode = String(body.courseCode || "").trim().toUpperCase();
+  const courseCode = String(body.courseCode || "")
+    .trim()
+    .toUpperCase();
   const condition = String(body.condition || "").toUpperCase();
   const pickupPoint = String(body.pickupPoint || "").trim();
 
@@ -243,7 +285,11 @@ function readBookInput(body, settings) {
     return { error: "Floor price must be between 1 and the asking price." };
   }
 
-  if (photoUrl && !/^https?:\/\//i.test(photoUrl) && !photoUrl.startsWith("/")) {
+  if (
+    photoUrl &&
+    !/^https?:\/\//i.test(photoUrl) &&
+    !photoUrl.startsWith("/")
+  ) {
     return { error: "Photo URL must start with http:// or https://." };
   }
 
@@ -287,7 +333,7 @@ async function applyWeeklyDrops(listing) {
   while (next <= now && price > listing.floorPrice) {
     const newPrice = Math.max(
       listing.floorPrice,
-      roundMoney(price * (1 - drop))
+      roundMoney(price * (1 - drop)),
     );
 
     if (newPrice >= price) {
@@ -313,7 +359,7 @@ async function applyWeeklyDrops(listing) {
     ...changes.map((change) =>
       prisma.priceChange.create({
         data: { bookListingId: listing.id, ...change },
-      })
+      }),
     ),
   ]);
 
@@ -379,7 +425,9 @@ function readFoodInput(body, settings) {
   const name = String(body.name || "").trim();
   const photoUrl = String(body.photoUrl || "").trim();
   const allergens = readAllergenList(body.allergens);
-  const category = String(body.category || "OTHER").trim().toUpperCase();
+  const category = String(body.category || "OTHER")
+    .trim()
+    .toUpperCase();
   const pickupPoint = String(body.pickupPoint || "").trim();
 
   const price = Number(body.price);
@@ -439,10 +487,16 @@ function readFoodInput(body, settings) {
       consumeWithinHours < 1 ||
       consumeWithinHours > 168)
   ) {
-    return { error: "Consume within must be a whole number of hours (1 to 168)." };
+    return {
+      error: "Consume within must be a whole number of hours (1 to 168).",
+    };
   }
 
-  if (photoUrl && !/^https?:\/\//i.test(photoUrl) && !photoUrl.startsWith("/")) {
+  if (
+    photoUrl &&
+    !/^https?:\/\//i.test(photoUrl) &&
+    !photoUrl.startsWith("/")
+  ) {
     return { error: "Photo URL must start with http:// or https://." };
   }
 
@@ -486,6 +540,7 @@ function readFoodInput(body, settings) {
   };
 }
 
+ feature/admin-dashboard-ratul
 // Read and check the admin settings form. Merges partial updates over current settings.
 function readSettingsInput(body, current) {
   const cur = publicSettings(current || DEFAULT_SETTINGS);
@@ -543,6 +598,47 @@ function readSettingsInput(body, current) {
     cur.paymentUnconfirmedDays
   );
 
+// Read and check the admin settings form. Returns { data } or { error }.
+function readSettingsInput(body, current = DEFAULT_SETTINGS) {
+  const minFoodPrice = Number(body.minFoodPrice);
+  const maxFoodPrice = Number(body.maxFoodPrice);
+  const weeklyPriceDropPercent = Number(body.weeklyPriceDropPercent);
+  const likeNewFactor = Number(body.likeNewFactor);
+  const goodFactor = Number(body.goodFactor);
+  const fairFactor = Number(body.fairFactor);
+ main
+
+  const readNumber = (name, fallback) => {
+    const raw = body[name];
+    if (raw === undefined || raw === null || raw === "") return Number(fallback);
+    return Number(raw);
+  };
+
+  const trustWeightRating = readNumber(
+    "trustWeightRating",
+    current.trustWeightRating ?? 60,
+  );
+  const trustWeightCompleted = readNumber(
+    "trustWeightCompleted",
+    current.trustWeightCompleted ?? 20,
+  );
+  const trustWeightReports = readNumber(
+    "trustWeightReports",
+    current.trustWeightReports ?? 10,
+  );
+  const trustWeightMissed = readNumber(
+    "trustWeightMissed",
+    current.trustWeightMissed ?? 10,
+  );
+  const trustCompletedTarget = readNumber(
+    "trustCompletedTarget",
+    current.trustCompletedTarget ?? 20,
+  );
+  const trustAlertThreshold = readNumber(
+    "trustAlertThreshold",
+    current.trustAlertThreshold ?? 60,
+  );
+
   if (
     !Number.isFinite(minFoodPrice) ||
     minFoodPrice < 1 ||
@@ -579,6 +675,7 @@ function readSettingsInput(body, current) {
     }
   }
 
+ feature/admin-dashboard-ratul
   if (
     !Number.isFinite(platformFeePercent) ||
     platformFeePercent < 0 ||
@@ -630,10 +727,39 @@ function readSettingsInput(body, current) {
   ) {
     return {
       error: "Block duration must be a whole number of days (1 to 365).",
+
+  const weights = [
+    ["Rating", trustWeightRating],
+    ["Completed orders", trustWeightCompleted],
+    ["Upheld reports", trustWeightReports],
+    ["Missed pickups", trustWeightMissed],
+  ];
+
+  for (const [label, weight] of weights) {
+    if (!Number.isFinite(weight) || weight < 0 || weight > 100) {
+      return { error: `${label} trust weight must be between 0 and 100.` };
+    }
+  }
+
+  if (
+    trustWeightRating + trustWeightCompleted + trustWeightReports + trustWeightMissed <= 0
+  ) {
+    return { error: "At least one trust weight must be greater than 0." };
+  }
+
+  if (
+    !Number.isInteger(trustCompletedTarget) ||
+    trustCompletedTarget < 1 ||
+    trustCompletedTarget > 500
+  ) {
+    return {
+      error: "Completed orders target for a full score must be 1 to 500.",
+ main
     };
   }
 
   if (
+ feature/admin-dashboard-ratul
     !Number.isInteger(paymentUnconfirmedDays) ||
     paymentUnconfirmedDays < 1 ||
     paymentUnconfirmedDays > 60
@@ -694,6 +820,13 @@ function readSettingsInput(body, current) {
     }
     cleanedTiers.sort((a, b) => a.minMeals - b.minMeals);
     bulkDiscountTiers = cleanedTiers;
+
+    !Number.isFinite(trustAlertThreshold) ||
+    trustAlertThreshold < 0 ||
+    trustAlertThreshold > 100
+  ) {
+    return { error: "Trust alert threshold must be between 0 and 100." };
+ main
   }
 
   // Keep prices to two decimals so the dashboard never shows long fractions.
@@ -707,6 +840,7 @@ function readSettingsInput(body, current) {
       likeNewFactor: round(likeNewFactor),
       goodFactor: round(goodFactor),
       fairFactor: round(fairFactor),
+ feature/admin-dashboard-ratul
       platformFeePercent: round(platformFeePercent),
       lateFeePerDay: round(lateFeePerDay),
       lowTrustThreshold: round(lowTrustThreshold),
@@ -719,6 +853,14 @@ function readSettingsInput(body, current) {
       trustWeightMissed: round(trustWeightMissed),
       bulkDiscountTiers,
       paymentUnconfirmedDays,
+
+      trustWeightRating: round(trustWeightRating),
+      trustWeightCompleted: round(trustWeightCompleted),
+      trustWeightReports: round(trustWeightReports),
+      trustWeightMissed: round(trustWeightMissed),
+      trustCompletedTarget,
+      trustAlertThreshold: round(trustAlertThreshold),
+ main
     },
   };
 }
@@ -767,6 +909,14 @@ app.get("/admin/settings", (_req, res) => {
 
 app.get("/fairs/leaderboard", (_req, res) => {
   res.sendFile(path.join(__dirname, "public", "stall-leaderboard.html"));
+});
+
+app.get("/fairs/bookings", (_req, res) => {
+  res.sendFile(path.join(__dirname, "public", "fair-bookings.html"));
+});
+
+app.get("/sellers/:id", (_req, res) => {
+  res.sendFile(path.join(__dirname, "public", "seller-profile.html"));
 });
 
 app.get("/disputes", (_req, res) => {
@@ -867,8 +1017,24 @@ app.post("/api/login", async (req, res) => {
 });
 
 // Tell the browser who is logged in. Returns null when nobody is.
-app.get("/api/me", (req, res) => {
-  res.json({ user: req.session.user || null });
+app.get("/api/me", async (req, res) => {
+  if (!req.session.user) {
+    return res.json({ user: null });
+  }
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: req.session.user.id },
+    });
+    if (!user) {
+      req.session = null;
+      return res.json({ user: null });
+    }
+    req.session.user = publicUser(user);
+    res.json({ user: req.session.user });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Could not load your account." });
+  }
 });
 
 // Save the logged-in student's allergen list (used for order warnings).
@@ -891,10 +1057,9 @@ app.patch("/api/me", requireLogin, async (req, res) => {
 
 // End the session.
 app.post("/api/logout", (req, res) => {
-  req.session.destroy(() => {
-    res.clearCookie("connect.sid");
-    res.json({ ok: true });
-  });
+  // cookie-session deletes the cookie when the session is set to null.
+  req.session = null;
+  res.json({ ok: true });
 });
 
 // ---------- Seller food API ----------
@@ -1008,7 +1173,9 @@ app.get("/api/foods", async (req, res) => {
     const q = String(req.query.q || "").trim();
     const category = String(req.query.category || "").toUpperCase();
     const pickupPoint = String(req.query.pickupPoint || "").trim();
-    const allergen = String(req.query.allergen || "").trim().toLowerCase();
+    const allergen = String(req.query.allergen || "")
+      .trim()
+      .toLowerCase();
     const minPrice = req.query.minPrice ? Number(req.query.minPrice) : null;
     const maxPrice = req.query.maxPrice ? Number(req.query.maxPrice) : null;
     const halalOnly = req.query.halal === "true";
@@ -1062,7 +1229,17 @@ app.get("/api/foods", async (req, res) => {
     const foods = await prisma.foodListing.findMany({
       where,
       orderBy: { pickupStart: "asc" },
-      include: { seller: { select: { id: true, name: true } } },
+      include: {
+        seller: {
+          select: {
+            id: true,
+            name: true,
+            trustScore: true,
+            averageRating: true,
+            ratingCount: true,
+          },
+        },
+      },
     });
 
     // Sold-out listings stay visible so students can see them marked Sold Out.
@@ -1096,6 +1273,7 @@ function publicOrder(order) {
     placedAt: order.placedAt,
     completedAt: order.completedAt,
     noShowAt: order.noShowAt,
+    rating: order.rating || null,
     student: order.student
       ? {
           id: order.student.id,
@@ -1104,7 +1282,13 @@ function publicOrder(order) {
         }
       : undefined,
     seller: order.seller
-      ? { id: order.seller.id, name: order.seller.name }
+      ? {
+          id: order.seller.id,
+          name: order.seller.name,
+          trustScore: order.seller.trustScore ?? null,
+          averageRating: order.seller.averageRating ?? 0,
+          ratingCount: order.seller.ratingCount ?? 0,
+        }
       : undefined,
     foodListing: order.foodListing
       ? {
@@ -1175,7 +1359,7 @@ app.post("/api/orders", requireLogin, async (req, res) => {
     const settings = await getSettings();
     const totalAmount = roundMoney(quantity * listing.price);
     const platformFee = roundMoney(
-      (totalAmount * (settings.platformFeePercent ?? 5)) / 100
+      (totalAmount * (settings.platformFeePercent ?? 5)) / 100,
     );
 
     // Retry only if the 6-digit code happens to be taken already.
@@ -1255,6 +1439,33 @@ app.post("/api/orders", requireLogin, async (req, res) => {
   }
 });
 
+function publicRating(rating) {
+  return {
+    id: rating.id,
+    stars: rating.stars,
+    comment: rating.comment || "",
+    createdAt: rating.createdAt,
+  };
+}
+
+// Food orders do not have a direct relation to Rating (ratings also cover
+// rentals later), so attach them by order type and order id.
+async function attachFoodRatings(orders, filter = {}) {
+  const ids = orders.map((order) => order.id);
+  if (ids.length === 0) return orders;
+
+  const ratings = await prisma.rating.findMany({
+    where: { orderType: "FOOD", orderId: { in: ids }, ...filter },
+  });
+  const byOrder = new Map(
+    ratings.map((rating) => [rating.orderId, publicRating(rating)]),
+  );
+  return orders.map((order) => ({
+    ...order,
+    rating: byOrder.get(order.id) || null,
+  }));
+}
+
 // The logged-in student's own orders, newest first.
 app.get("/api/my-orders", requireLogin, async (req, res) => {
   try {
@@ -1262,12 +1473,23 @@ app.get("/api/my-orders", requireLogin, async (req, res) => {
       where: { studentId: req.session.user.id },
       orderBy: { placedAt: "desc" },
       include: {
-        seller: { select: { id: true, name: true } },
+        seller: {
+          select: {
+            id: true,
+            name: true,
+            trustScore: true,
+            averageRating: true,
+            ratingCount: true,
+          },
+        },
         foodListing: { select: { photoUrl: true, pickupPoint: true } },
       },
     });
 
-    res.json({ orders: orders.map(publicOrder) });
+    const withRatings = await attachFoodRatings(orders, {
+      raterId: req.session.user.id,
+    });
+    res.json({ orders: withRatings.map(publicOrder) });
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: "Could not load your orders." });
@@ -1285,14 +1507,15 @@ app.patch("/api/orders/:id/cancel", requireLogin, async (req, res) => {
     }
 
     if (order.status !== "PLACED") {
-      return res
-        .status(400)
-        .json({ error: "Only orders that are still waiting can be cancelled." });
+      return res.status(400).json({
+        error: "Only orders that are still waiting can be cancelled.",
+      });
     }
 
     if (new Date(order.pickupStart) <= new Date()) {
       return res.status(400).json({
-        error: "The pickup window has started, so this order cannot be cancelled.",
+        error:
+          "The pickup window has started, so this order cannot be cancelled.",
       });
     }
 
@@ -1323,7 +1546,8 @@ app.get("/api/seller/orders", requireSeller, async (req, res) => {
       },
     });
 
-    res.json({ orders: orders.map(publicOrder) });
+    const withRatings = await attachFoodRatings(orders);
+    res.json({ orders: withRatings.map(publicOrder) });
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: "Could not load the orders." });
@@ -1365,6 +1589,7 @@ app.patch("/api/seller/orders/:id/verify", requireSeller, async (req, res) => {
       data: { status: "COMPLETED", completedAt: new Date() },
     });
 
+    await refreshSellerTrust(order.sellerId);
     res.json({ order: publicOrder(completed) });
   } catch (error) {
     console.error(error);
@@ -1373,92 +1598,431 @@ app.patch("/api/seller/orders/:id/verify", requireSeller, async (req, res) => {
 });
 
 // The student never collected. Counts towards the buyer no-show block.
-app.patch(
-  "/api/seller/orders/:id/no-show",
-  requireSeller,
-  async (req, res) => {
-    try {
-      const id = Number(req.params.id);
+app.patch("/api/seller/orders/:id/no-show", requireSeller, async (req, res) => {
+  try {
+    const id = Number(req.params.id);
 
-      const order = await prisma.foodOrder.findUnique({ where: { id } });
+    const order = await prisma.foodOrder.findUnique({ where: { id } });
 
-      if (!order || order.sellerId !== req.session.user.id) {
-        return res.status(404).json({ error: "Order not found." });
-      }
+    if (!order || order.sellerId !== req.session.user.id) {
+      return res.status(404).json({ error: "Order not found." });
+    }
 
-      if (order.status !== "PLACED") {
-        return res
-          .status(400)
-          .json({ error: "This order is already completed or closed." });
-      }
+    if (order.status !== "PLACED") {
+      return res
+        .status(400)
+        .json({ error: "This order is already completed or closed." });
+    }
 
-      if (new Date(order.pickupEnd) > new Date()) {
-        return res.status(400).json({
-          error: "You can only mark a no-show after the pickup window ends.",
-        });
-      }
+    if (new Date(order.pickupEnd) > new Date()) {
+      return res.status(400).json({
+        error: "You can only mark a no-show after the pickup window ends.",
+      });
+    }
 
-      const settings = await getSettings();
+    const settings = await getSettings();
 
-      const result = await prisma.$transaction(async (tx) => {
-        const student = await tx.user.findUnique({
-          where: { id: order.studentId },
-        });
-
-        const missedCount = (student.missedPickupCount || 0) + 1;
-        const limit = settings.buyerNoShowLimit ?? 3;
-        const blockDays = settings.buyerBlockDays ?? 7;
-
-        const blockedUntil =
-          missedCount >= limit
-            ? new Date(Date.now() + blockDays * 24 * 60 * 60 * 1000)
-            : student.blockedUntil;
-
-        const updated = await tx.foodOrder.update({
-          where: { id },
-          data: { status: "NO_SHOW", noShowAt: new Date() },
-        });
-
-        await tx.noShowLog.create({
-          data: {
-            studentId: student.id,
-            orderRef: `ORDER-${order.id}`,
-            recordedBy: order.sellerId,
-          },
-        });
-
-        await tx.user.update({
-          where: { id: student.id },
-          data: { missedPickupCount: missedCount, blockedUntil },
-        });
-
-        return { order: updated, student, missedCount, limit, blockedUntil };
+    const result = await prisma.$transaction(async (tx) => {
+      const student = await tx.user.findUnique({
+        where: { id: order.studentId },
       });
 
-      // Same log table the dispute feature uses for its emails.
-      const reason =
-        result.missedCount >= result.limit
-          ? `Your account is blocked from ordering until ${new Date(
-              result.blockedUntil
-            ).toLocaleString()} after ${result.missedCount} missed pickups.`
-          : `You have missed ${result.missedCount} pickup(s).`;
+      const missedCount = (student.missedPickupCount || 0) + 1;
+      const limit = settings.buyerNoShowLimit ?? 3;
+      const blockDays = settings.buyerBlockDays ?? 7;
 
-      await prisma.notificationLog.create({
+      const blockedUntil =
+        missedCount >= limit
+          ? new Date(Date.now() + blockDays * 24 * 60 * 60 * 1000)
+          : student.blockedUntil;
+
+      const updated = await tx.foodOrder.update({
+        where: { id },
+        data: { status: "NO_SHOW", noShowAt: new Date() },
+      });
+
+      await tx.noShowLog.create({
         data: {
-          userId: result.student.id,
-          emailTo: result.student.email,
-          subject: "CampusBazaar: pickup missed",
-          body: `Hello ${result.student.name},\n\nOrder ORDER-${order.id} was not collected during the pickup window.\n\n${reason}`,
+          studentId: student.id,
+          orderRef: `ORDER-${order.id}`,
+          recordedBy: order.sellerId,
         },
       });
 
-      res.json({ order: publicOrder(result.order) });
-    } catch (error) {
-      console.error(error);
-      res.status(500).json({ error: "Could not record the no-show." });
-    }
+      await tx.user.update({
+        where: { id: student.id },
+        data: { missedPickupCount: missedCount, blockedUntil },
+      });
+
+      return { order: updated, student, missedCount, limit, blockedUntil };
+    });
+
+    await refreshSellerTrustIfSellerLike(result.student.id);
+
+    // Same log table the dispute feature uses for its emails.
+    const reason =
+      result.missedCount >= result.limit
+        ? `Your account is blocked from ordering until ${new Date(
+            result.blockedUntil,
+          ).toLocaleString()} after ${result.missedCount} missed pickups.`
+        : `You have missed ${result.missedCount} pickup(s).`;
+
+    await prisma.notificationLog.create({
+      data: {
+        userId: result.student.id,
+        emailTo: result.student.email,
+        subject: "CampusBazaar: pickup missed",
+        body: `Hello ${result.student.name},\n\nOrder ORDER-${order.id} was not collected during the pickup window.\n\n${reason}`,
+      },
+    });
+
+    res.json({ order: publicOrder(result.order) });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Could not record the no-show." });
   }
-);
+});
+
+// ---------- Seller ratings, trust score & public seller profile ----------
+
+function readRatingInput(body) {
+  const stars = Number(body.stars);
+  const comment = String(body.comment || "").trim();
+
+  if (!Number.isInteger(stars) || stars < 1 || stars > 5) {
+    return { error: "Choose a rating from 1 to 5 stars." };
+  }
+  if (comment.length > 500) {
+    return { error: "Comment must be 500 characters or fewer." };
+  }
+  return { stars, comment: comment || null };
+}
+
+async function saveFoodOrderRating(req, res, orderId) {
+  if (!Number.isInteger(orderId) || orderId <= 0) {
+    return res.status(400).json({ error: "Invalid order id." });
+  }
+
+  const order = await prisma.foodOrder.findUnique({ where: { id: orderId } });
+
+  if (!order || order.studentId !== req.session.user.id) {
+    return res.status(404).json({ error: "Order not found." });
+  }
+  if (order.status !== "COMPLETED") {
+    return res.status(400).json({
+      error: "You can rate the seller only after the order is completed.",
+    });
+  }
+
+  const input = readRatingInput(req.body);
+  if (input.error) return res.status(400).json({ error: input.error });
+
+  const existing = await prisma.rating.findUnique({
+    where: { orderType_orderId: { orderType: "FOOD", orderId: order.id } },
+  });
+  if (existing) {
+    return res
+      .status(409)
+      .json({ error: "This completed transaction has already been rated." });
+  }
+
+  const rating = await prisma.rating.create({
+    data: {
+      raterId: req.session.user.id,
+      sellerId: order.sellerId,
+      orderType: "FOOD",
+      orderId: order.id,
+      stars: input.stars,
+      comment: input.comment,
+    },
+  });
+
+  const trust = await refreshSellerTrust(order.sellerId);
+  res.status(201).json({
+    rating: publicRating(rating),
+    sellerTrust: {
+      averageRating: trust.averageRating,
+      ratingCount: trust.ratingCount,
+      trustScore: trust.trustScore,
+    },
+  });
+}
+
+async function saveRentalRating(req, res, rentalId) {
+  if (!Number.isInteger(rentalId) || rentalId <= 0) {
+    return res.status(400).json({ error: "Invalid rental id." });
+  }
+
+  const rental = await prisma.bookRental.findUnique({ where: { id: rentalId } });
+
+  if (!rental || rental.renterId !== req.session.user.id) {
+    return res.status(404).json({ error: "Rental not found." });
+  }
+  if (rental.status !== "RETURNED") {
+    return res.status(400).json({
+      error: "You can rate the owner only after the rental is returned.",
+    });
+  }
+
+  const input = readRatingInput(req.body);
+  if (input.error) return res.status(400).json({ error: input.error });
+
+  const existing = await prisma.rating.findUnique({
+    where: { orderType_orderId: { orderType: "RENTAL", orderId: rental.id } },
+  });
+  if (existing) {
+    return res
+      .status(409)
+      .json({ error: "This completed transaction has already been rated." });
+  }
+
+  const rating = await prisma.rating.create({
+    data: {
+      raterId: req.session.user.id,
+      sellerId: rental.ownerId,
+      orderType: "RENTAL",
+      orderId: rental.id,
+      stars: input.stars,
+      comment: input.comment,
+    },
+  });
+
+  const trust = await refreshSellerTrust(rental.ownerId);
+  res.status(201).json({
+    rating: publicRating(rating),
+    sellerTrust: {
+      averageRating: trust.averageRating,
+      ratingCount: trust.ratingCount,
+      trustScore: trust.trustScore,
+    },
+  });
+}
+
+// Rate the seller after a food order is completed.
+app.post("/api/orders/:id/rating", requireLogin, async (req, res) => {
+  try {
+    await saveFoodOrderRating(req, res, Number(req.params.id));
+  } catch (error) {
+    if (error.code === "P2002") {
+      return res
+        .status(409)
+        .json({ error: "This completed transaction has already been rated." });
+    }
+    console.error(error);
+    res.status(500).json({ error: "Could not save the rating." });
+  }
+});
+
+// Generic rating endpoint for other completed transactions (rentals today).
+app.post("/api/ratings", requireLogin, async (req, res) => {
+  try {
+    const orderType = String(req.body.orderType || "FOOD").toUpperCase();
+    const orderId = Number(req.body.orderId);
+
+    if (!Number.isInteger(orderId) || orderId <= 0) {
+      return res.status(400).json({ error: "A valid transaction id is required." });
+    }
+
+    if (orderType === "FOOD") {
+      return await saveFoodOrderRating(req, res, orderId);
+    }
+    if (orderType === "RENTAL") {
+      return await saveRentalRating(req, res, orderId);
+    }
+    return res.status(400).json({
+      error: "Ratings are available for completed food orders and returned rentals.",
+    });
+  } catch (error) {
+    if (error.code === "P2002") {
+      return res
+        .status(409)
+        .json({ error: "This completed transaction has already been rated." });
+    }
+    console.error(error);
+    res.status(500).json({ error: "Could not save the rating." });
+  }
+});
+
+// Public seller profile with average rating, trust score and recent reviews.
+app.get("/api/sellers/:id", async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({ error: "Invalid seller id." });
+    }
+
+    const user = await prisma.user.findUnique({
+      where: { id },
+      select: { id: true, name: true, role: true, isSuspended: true },
+    });
+    if (!user) return res.status(404).json({ error: "Seller not found." });
+
+    const trust = await refreshSellerTrust(id, { notify: false });
+
+    const [ratings, foods, books] = await Promise.all([
+      prisma.rating.findMany({
+        where: { sellerId: id },
+        orderBy: { createdAt: "desc" },
+        take: 20,
+        include: { rater: { select: { id: true, name: true } } },
+      }),
+      prisma.foodListing.findMany({
+        where: { sellerId: id, status: "OPEN", orderCutoff: { gt: new Date() } },
+        orderBy: { pickupStart: "asc" },
+      }),
+      prisma.bookListing.findMany({
+        where: { sellerId: id, status: "OPEN" },
+        orderBy: { createdAt: "desc" },
+      }),
+    ]);
+
+    res.json({
+      seller: {
+        id: user.id,
+        name: user.name,
+        role: user.role,
+        isSuspended: user.isSuspended,
+        averageRating: trust.averageRating,
+        ratingCount: trust.ratingCount,
+        trustScore: trust.trustScore,
+        completedOrders: trust.completedOrders,
+        upheldReports: trust.upheldReports,
+        missedPickups: trust.missedPickups,
+      },
+      ratings: ratings.map((rating) => ({
+        id: rating.id,
+        stars: rating.stars,
+        comment: rating.comment || "",
+        createdAt: rating.createdAt,
+        rater: { id: rating.rater.id, name: rating.rater.name },
+      })),
+      foods: foods.map(withStatus),
+      books: await Promise.all(books.map(applyWeeklyDrops)),
+    });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Could not load the seller profile." });
+  }
+});
+
+// Admin view of every seller's trust score and recent threshold alerts.
+app.get("/api/admin/trust", requireAdmin, async (_req, res) => {
+  try {
+    const stats = await refreshAllSellersTrust({ notify: true });
+    const users = await prisma.user.findMany({
+      where: { id: { in: stats.map((item) => item.sellerId) } },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        isSuspended: true,
+        trustAlertSentAt: true,
+        trustUpdatedAt: true,
+      },
+    });
+    const byId = new Map(users.map((user) => [user.id, user]));
+    const sellers = stats
+      .map((item) => {
+        const user = byId.get(item.sellerId);
+        return user
+          ? {
+              ...user,
+              averageRating: item.averageRating,
+              ratingCount: item.ratingCount,
+              completedOrders: item.completedOrders,
+              upheldReports: item.upheldReports,
+              missedPickups: item.missedPickups,
+              trustScore: item.trustScore,
+              threshold: item.threshold,
+              belowThreshold: item.trustScore < item.threshold,
+            }
+          : null;
+      })
+      .filter(Boolean)
+      .sort((a, b) => a.trustScore - b.trustScore);
+
+    const alerts = await prisma.notificationLog.findMany({
+      where: { subject: { contains: "trust score", mode: "insensitive" } },
+      orderBy: { sentAt: "desc" },
+      take: 20,
+    });
+
+    const settings = await getTrustSettings();
+    res.json({ sellers, alerts, settings });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Could not load seller trust overview." });
+  }
+});
+
+// Admin approves or removes a club representative account.
+app.get("/api/admin/club-reps", requireAdmin, async (_req, res) => {
+  try {
+    const users = await prisma.user.findMany({
+      where: { role: { not: "ADMIN" } },
+      orderBy: { name: "asc" },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        clubName: true,
+        clubRepApproved: true,
+      },
+    });
+    res.json({ users });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Could not load users." });
+  }
+});
+
+app.patch("/api/admin/club-reps/:userId", requireAdmin, async (req, res) => {
+  try {
+    const userId = Number(req.params.userId);
+    const approved = req.body.approved === true || req.body.approved === "true";
+    const clubName = String(req.body.clubName || "").trim();
+
+    if (!Number.isInteger(userId) || userId <= 0) {
+      return res.status(400).json({ error: "Invalid user id." });
+    }
+    if (approved && (clubName.length < 2 || clubName.length > 80)) {
+      return res
+        .status(400)
+        .json({ error: "Club name must be 2 to 80 characters." });
+    }
+
+    const user = await prisma.user.findUnique({ where: { id: userId } });
+    if (!user) return res.status(404).json({ error: "User not found." });
+    if (user.role === "ADMIN") {
+      return res
+        .status(400)
+        .json({ error: "Admin accounts cannot be club representatives." });
+    }
+
+    const updated = await prisma.user.update({
+      where: { id: userId },
+      data: {
+        clubRepApproved: approved,
+        clubName: clubName || user.clubName || null,
+      },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        clubName: true,
+        clubRepApproved: true,
+      },
+    });
+
+    res.json({ user: updated });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Could not update club representative." });
+  }
+});
 
 // ---------- Book listing API ----------
 
@@ -1635,7 +2199,15 @@ app.get("/api/books", async (req, res) => {
       where,
       orderBy: { createdAt: "desc" },
       include: {
-        seller: { select: { id: true, name: true } },
+        seller: {
+          select: {
+            id: true,
+            name: true,
+            trustScore: true,
+            averageRating: true,
+            ratingCount: true,
+          },
+        },
         _count: { select: { priceChanges: true } },
       },
     });
@@ -1711,6 +2283,10 @@ app.patch("/api/admin/settings", requireAdmin, async (req, res) => {
       create: { id: 1, ...input.data },
     });
 
+    // Trust weights or the alert threshold may have changed, so refresh
+    // every seller score now and alert admins if someone is below the line.
+    await refreshAllSellersTrust({ notify: true });
+
     res.json({ settings: publicSettings(settings) });
   } catch (error) {
     console.error(error);
@@ -1720,9 +2296,23 @@ app.patch("/api/admin/settings", requireAdmin, async (req, res) => {
 
 // ---------- Feature: Live Stall Sales & Leaderboard (Faria) ----------
 app.use("/api/fairs", require("./routes/stall-leaderboard"));
+// ---------- Feature: Fair Setup & Stall Booking Calendar ----------
+app.use("/api/fairs", require("./routes/fair-bookings"));
 
 // ---------- Feature: Reports, Disputes & Auto-Blocking (Faria) ----------
 app.use("/api/disputes", require("./routes/disputes-autoblock"));
+
+// ---------- Mount Hook: Branch 1 (Book Rental & Return Tracking) ----------
+app.use("/api/faria/rentals", require("./routes/faria-rentals"));
+app.get("/faria/rentals", (_req, res) => {
+  res.sendFile(path.join(__dirname, "public", "faria-rentals.html"));
+});
+
+// ---------- Mount Hook: Branch 2 (Swap Requests & Chain Matching) ----------
+app.use("/api/faria/swaps", require("./routes/swaps"));
+app.get("/faria/swaps", (_req, res) => {
+  res.sendFile(path.join(__dirname, "public", "swaps.html"));
+});
 
 // ---------- Feature: Notifications (Ratul) ----------
 app.use("/api/notifications", require("./routes/notifications"));
@@ -1742,6 +2332,10 @@ app.get("/api/health", (_req, res) => {
   res.json({ status: "ok", service: "CampusBazaar" });
 });
 
-app.listen(PORT, () => {
-  console.log(`CampusBazaar running at http://localhost:${PORT}`);
-});
+if (require.main === module) {
+  app.listen(PORT, () => {
+    console.log(`CampusBazaar running at http://localhost:${PORT}`);
+  });
+}
+
+module.exports = app;

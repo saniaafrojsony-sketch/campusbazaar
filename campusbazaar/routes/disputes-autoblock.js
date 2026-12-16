@@ -1,5 +1,6 @@
 const express = require("express");
 const prisma = require("../db");
+const { refreshSellerTrust, refreshSellerTrustIfSellerLike } = require("../trust");
 
 const router = express.Router();
 
@@ -201,6 +202,7 @@ router.patch("/reports/:id/resolve", requireAdmin, async (req, res) => {
       }
     }
 
+    await refreshSellerTrust(report.sellerId);
     res.json({ report: updatedReport, autoSuspended });
   } catch (error) {
     console.error(error);
@@ -251,6 +253,9 @@ router.post("/no-shows", requireAuth, async (req, res) => {
       select: { id: true, name: true, email: true, missedPickupCount: true, blockedUntil: true },
     });
 
+    // Missed pickups are one of the seller trust factors.
+    await refreshSellerTrustIfSellerLike(studentId);
+
     res.status(201).json({ student: updatedStudent, autoBlocked });
   } catch (error) {
     console.error(error);
@@ -267,6 +272,7 @@ router.patch("/users/:userId/unblock", requireAdmin, async (req, res) => {
       data: { isSuspended: false, suspendedReason: null, blockedUntil: null, missedPickupCount: 0 },
       select: { id: true, name: true, email: true, role: true, isSuspended: true, blockedUntil: true, missedPickupCount: true },
     });
+    await refreshSellerTrustIfSellerLike(userId);
     res.json({ user });
   } catch (error) {
     console.error(error);

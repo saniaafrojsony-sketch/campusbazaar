@@ -20,6 +20,19 @@ function conditionLabel(condition) {
   return "Good";
 }
 
+function sellerTrustText(seller) {
+  if (!seller) return "";
+  const rating =
+    seller.ratingCount > 0
+      ? "★ " + Number(seller.averageRating).toFixed(1) + " (" + seller.ratingCount + ")"
+      : "No ratings yet";
+  const trust =
+    seller.trustScore == null
+      ? ""
+      : " - Trust " + Number(seller.trustScore).toFixed(0) + "/100";
+  return ' <span class="trust-line">' + rating + trust + "</span>";
+}
+
 function cardHtml(book) {
   const photo = book.photoUrl
     ? '<img class="food-photo" src="' +
@@ -55,7 +68,14 @@ function cardHtml(book) {
     wasPrice +
     "</p>" +
     '<p class="muted">Seller: ' +
-    escapeHtml(book.seller.name) +
+    (book.seller
+      ? '<a href="/sellers/' +
+        book.seller.id +
+        '">' +
+        escapeHtml(book.seller.name) +
+        "</a>" +
+        sellerTrustText(book.seller)
+      : "Unknown") +
     "</p>" +
     "</div>" +
     "</article>"

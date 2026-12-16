@@ -672,6 +672,144 @@ button.small {
   color: var(--accent-dark);
 }
 
+/* ---------- Ratings & trust ---------- */
+
+.trust-line {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.stars {
+  color: #d97706;
+  letter-spacing: 1px;
+}
+
+.rating-box {
+  margin-top: 8px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--page);
+  font-size: 14px;
+}
+
+.rating-box p {
+  margin: 4px 0 0;
+}
+
+.rating-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--page);
+}
+
+.rating-form label,
+.apply-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.rating-form select,
+.rating-form input,
+.apply-form input,
+.table-input {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 14px;
+  background: #fff;
+  color: var(--ink);
+}
+
+.table-input {
+  min-width: 130px;
+}
+
+/* ---------- Admin tables & logs ---------- */
+
+.table-wrap {
+  overflow-x: auto;
+  margin: 10px 0;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 14px;
+}
+
+.data-table th,
+.data-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+
+.data-table th {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.log-item {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+
+.log-body {
+  margin: 4px 0 0;
+  white-space: pre-line;
+}
+
+/* ---------- Fair bookings ---------- */
+
+.apply-form {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.apply-form label {
+  flex: 1;
+}
+
+.fair-apps {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.fair-apps .food-card {
+  border: 0;
+}
+
+.fair-apps .table-wrap {
+  margin: 0;
+}
+
+.panel h3 {
+  margin: 16px 0 6px;
+  font-size: 16px;
+}
+
+.panel > h3:first-of-type {
+  margin-top: 8px;
+
 /* ---------- Notifications & bell ---------- */
 
 .notif-bell {

@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CampusBazaar — Book Rental &amp; Return Tracking</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <strong class="brand">CampusBazaar</strong>
+    <span class="muted">Book Rental &amp; Return Tracking</span>
+    <span class="spacer"></span>
+    <a href="/books">Books</a>
+    <a href="/portal">Portal</a>
+    <a href="/login">Account</a>
+  </header>
+
+  <main class="dash">
+    <p id="message" class="message hidden"></p>
+
+    <section class="panel">
+      <h2>Offer a Book for Rent</h2>
+      <p class="muted">
+        Set a fixed rental period and refundable deposit. Late fees per day are automatically deducted from the deposit upon return.
+      </p>
+      <form id="rental-form" class="form-grid">
+        <label>
+          Book Title
+          <input name="bookTitle" type="text" placeholder="Operating System Concepts" required />
+        </label>
+        <label>
+          Course Code (optional)
+          <input name="courseCode" type="text" placeholder="CSE321" />
+        </label>
+        <label>
+          Rental Period (Days)
+          <input name="rentalDays" type="number" min="1" max="180" value="14" required />
+        </label>
+        <label>
+          Rental Fee (BDT)
+          <input name="rentalFee" type="number" min="0" step="1" value="100" required />
+        </label>
+        <label class="span-2">
+          Refundable Deposit (BDT)
+          <input name="depositAmount" type="number" min="10" step="1" value="500" required />
+        </label>
+        <div class="span-2 form-actions">
+          <button type="submit">Post Rental Offer</button>
+          <button type="button" id="reminder-btn" class="secondary">Run Due-Date Reminders</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="panel">
+      <h2>Available &amp; Active Book Rentals</h2>
+      <div id="rentals-list" class="listing-grid"></div>
+    </section>
+  </main>
+
+  <script src="/faria-rentals.js"></script>
+</body>
+</html>

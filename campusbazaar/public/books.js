@@ -46,6 +46,19 @@ function formatDate(value) {
   });
 }
 
+function sellerTrustText(seller) {
+  if (!seller) return "";
+  const rating =
+    seller.ratingCount > 0
+      ? "★ " + Number(seller.averageRating).toFixed(1) + " (" + seller.ratingCount + ")"
+      : "No ratings yet";
+  const trust =
+    seller.trustScore == null
+      ? ""
+      : " - Trust " + Number(seller.trustScore).toFixed(0) + "/100";
+  return ' <span class="trust-line">' + rating + trust + "</span>";
+}
+
 function conditionLabel(condition) {
   if (condition === "LIKE_NEW") return "Like new";
   if (condition === "FAIR") return "Fair";
@@ -150,6 +163,7 @@ function buildBookCard(book) {
         : book.nextPriceDropAt
         ? "Next price drop: " + formatDate(book.nextPriceDropAt)
         : "";
+
     if (dropText) {
       const dropEl = document.createElement("p");
       dropEl.className = "muted";
@@ -169,7 +183,27 @@ function buildBookCard(book) {
 
   const sellerEl = document.createElement("p");
   sellerEl.className = "muted";
-  sellerEl.textContent = "Seller: " + (book.seller ? book.seller.name : "Unknown");
+  sellerEl.append("Seller: ");
+  if (book.seller) {
+    const link = document.createElement("a");
+    link.href = "/sellers/" + book.seller.id;
+    link.textContent = book.seller.name;
+    sellerEl.appendChild(link);
+    const rating =
+      book.seller.ratingCount > 0
+        ? "? " + Number(book.seller.averageRating).toFixed(1) + " (" + book.seller.ratingCount + ")"
+        : "No ratings yet";
+    const trust =
+      book.seller.trustScore == null
+        ? ""
+        : " - Trust " + Number(book.seller.trustScore).toFixed(0) + "/100";
+    const trustEl = document.createElement("span");
+    trustEl.className = "trust-line";
+    trustEl.textContent = " " + rating + trust;
+    sellerEl.appendChild(trustEl);
+  } else {
+    sellerEl.append("Unknown");
+  }
   body.appendChild(sellerEl);
 
   if (isReserved && book.handoverCode) {

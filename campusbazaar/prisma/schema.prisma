@@ -1,5 +1,6 @@
 generator client {
-  provider = "prisma-client-js"
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "rhel-openssl-3.0.x"]
 }
 
 datasource db {
@@ -8,27 +9,49 @@ datasource db {
 }
 
 model User {
-  id                Int             @id @default(autoincrement())
-  name              String
-  email             String          @unique
-  passwordHash      String
-  role              String          @default("STUDENT")
+  id                 Int               @id @default(autoincrement())
+  name               String
+  email              String            @unique
+  passwordHash       String
+  role               String            @default("STUDENT")
   // Saved from the profile page. Used to warn the student before ordering
   // an item that contains one of these allergens.
-  allergens         String[]        @default([])
-  createdAt         DateTime        @default(now())
-  updatedAt         DateTime        @updatedAt
-  foodListings      FoodListing[]
-  bookListings      BookListing[]
-  isSuspended       Boolean         @default(false)
-  suspendedReason   String?
-  blockedUntil      DateTime?
-  missedPickupCount Int             @default(0)
-  reportsFiled      DisputeReport[] @relation("ReporterReports")
-  reportsReceived   DisputeReport[] @relation("SellerReports")
-  managedStalls     FairStall[]     @relation("ClubRepStalls")
-  studentOrders     FoodOrder[]     @relation("StudentOrders")
-  sellerOrders      FoodOrder[]     @relation("SellerOrders")
+  allergens          String[]          @default([])
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+  foodListings       FoodListing[]
+  bookListings       BookListing[]
+  isSuspended        Boolean           @default(false)
+  suspendedReason    String?
+  blockedUntil       DateTime?
+  missedPickupCount  Int               @default(0)
+  reportsFiled       DisputeReport[]   @relation("ReporterReports")
+  reportsReceived    DisputeReport[]   @relation("SellerReports")
+  managedStalls      FairStall[]       @relation("ClubRepStalls")
+  studentOrders      FoodOrder[]       @relation("StudentOrders")
+  sellerOrders       FoodOrder[]       @relation("SellerOrders")
+
+  // Seller rating and trust score, saved after each rating/report update.
+  trustScore        Float             @default(100)
+  averageRating     Float             @default(0)
+  ratingCount       Int               @default(0)
+  trustAlertSentAt  DateTime?
+  trustUpdatedAt    DateTime?
+
+  // Club representatives must be approved by the admin before booking fairs.
+  clubName          String?
+  clubRepApproved   Boolean           @default(false)
+
+  ratingsGiven      Rating[]          @relation("RatingsGiven")
+  ratingsReceived   Rating[]          @relation("RatingsReceived")
+  createdFairs      Fair[]            @relation("FairCreatedBy")
+  stallApplications StallApplication[] @relation("StallApplicant")
+
+  // Book rental feature (Faria): books this user owns or is renting.
+  ownedRentals      BookRental[]      @relation("BookOwnerRentals")
+  rentedBooks       BookRental[]      @relation("BookRenterRentals")
+  swapPosts         SwapPost[]
+  swapParticipations SwapParticipant[]
   notifications     Notification[]
   wishlistItems     WishlistItem[]
   needRequests      NeedRequest[]
@@ -52,6 +75,7 @@ model PlatformSetting {
   buyerNoShowLimit       Int      @default(3)
   buyerBlockDays         Int      @default(7)
   defaultMaxPerOrder     Int      @default(5)
+ feature/admin-dashboard-ratul
   lateFeePerDay          Float    @default(25)
   lowTrustThreshold      Float    @default(62)
   trustWeightRating      Float    @default(75)
@@ -60,7 +84,18 @@ model PlatformSetting {
   trustWeightMissed      Float    @default(10)
   bulkDiscountTiers      Json?
   paymentUnconfirmedDays Int      @default(3)
+
+
+  // Admin-set seller trust score weights and alert threshold.
+  trustWeightRating      Float    @default(60)
+  trustWeightCompleted   Float    @default(20)
+  trustWeightReports     Float    @default(10)
+  trustWeightMissed      Float    @default(10)
+  trustCompletedTarget   Int      @default(20)
+  trustAlertThreshold    Float    @default(60)
+ main
   updatedAt              DateTime @updatedAt
+  lateFeePerDay          Float    @default(15)
 }
 
 model FoodListing {
@@ -154,18 +189,25 @@ model PriceChange {
 
 // ---------- Feature: Live Stall Sales & Leaderboard ----------
 model FairStall {
-  id        Int         @id @default(autoincrement())
-  fairName  String      @default("Campus Club Fair")
-  clubName  String
-  stallCode String      @unique
-  repId     Int
-  rep       User        @relation("ClubRepStalls", fields: [repId], references: [id], onDelete: Cascade)
-  status    String      @default("ACTIVE")
-  createdAt DateTime    @default(now())
-  updatedAt DateTime    @updatedAt
-  sales     StallSale[]
+  id            Int         @id @default(autoincrement())
+  fairName      String      @default("Campus Club Fair")
+  clubName      String
+  stallCode     String      @unique
+  repId         Int
+  rep           User        @relation("ClubRepStalls", fields: [repId], references: [id], onDelete: Cascade)
+  // Set when the stall came from an approved fair booking application.
+  fairId        Int?
+  fair          Fair?       @relation(fields: [fairId], references: [id], onDelete: SetNull)
+  applicationId Int?
+  application   StallApplication? @relation(fields: [applicationId], references: [id], onDelete: SetNull)
+  status        String      @default("ACTIVE")
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  sales         StallSale[]
 
   @@index([repId])
+  @@index([fairId])
+  @@index([applicationId])
 }
 
 model StallSale {
@@ -263,6 +305,147 @@ model FoodOrder {
   @@index([studentId])
   @@index([sellerId, pickupStart])
   @@index([status])
+}
+
+// ---------- Feature: Seller Ratings & Trust Score ----------
+// One row per completed transaction. A student rates the seller from 1 to 5
+// stars and can leave an optional comment. The unique key makes sure a
+// transaction can only be rated once.
+model Rating {
+  id        Int      @id @default(autoincrement())
+  raterId   Int
+  rater     User     @relation("RatingsGiven", fields: [raterId], references: [id], onDelete: Cascade)
+  sellerId  Int
+  seller    User     @relation("RatingsReceived", fields: [sellerId], references: [id], onDelete: Cascade)
+  // FOOD or RENTAL today; SWAP can use the same table later.
+  orderType String   @default("FOOD")
+  orderId   Int
+  stars     Int
+  comment   String?
+  createdAt DateTime @default(now())
+
+  @@unique([orderType, orderId])
+  @@index([sellerId])
+  @@index([raterId])
+}
+
+// ---------- Feature: Fair Setup & Stall Booking Calendar ----------
+model Fair {
+  id            Int         @id @default(autoincrement())
+  name          String
+  date          DateTime
+  location      String
+  totalStalls   Int
+  perClubLimit  Int
+  createdById   Int
+  createdBy     User        @relation("FairCreatedBy", fields: [createdById], references: [id], onDelete: Cascade)
+  applications  StallApplication[]
+  stalls        FairStall[]
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@index([date])
+  @@index([createdById])
+}
+
+model StallApplication {
+  id              Int       @id @default(autoincrement())
+  fairId          Int
+  fair            Fair      @relation(fields: [fairId], references: [id], onDelete: Cascade)
+  clubName        String
+  repId           Int
+  rep             User      @relation("StallApplicant", fields: [repId], references: [id], onDelete: Cascade)
+  requestedStalls Int       @default(1)
+  // Total stalls this club received in earlier fairs (lower goes first).
+  priorStalls     Int       @default(0)
+  // PENDING, APPROVED or REJECTED.
+  status          String    @default("PENDING")
+  decisionNote    String?
+  decidedAt       DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  stalls          FairStall[]
+
+  @@unique([fairId, repId])
+  @@index([fairId, status])
+  @@index([repId])
+  @@index([clubName])
+}
+
+// ---------- Feature: Book Rental & Return Tracking ----------
+// Book rental offer and return tracking (used by the rental feature and
+// rental ratings).
+model BookRental {
+  id               Int       @id @default(autoincrement())
+  bookTitle        String
+  courseCode       String?
+  ownerId          Int
+  owner            User      @relation("BookOwnerRentals", fields: [ownerId], references: [id], onDelete: Cascade)
+  renterId         Int?
+  renter           User?     @relation("BookRenterRentals", fields: [renterId], references: [id], onDelete: SetNull)
+  rentalDays       Int
+  rentalFee        Float
+  depositAmount    Float
+  lateFeePerDay    Float     @default(15)
+  rentedAt         DateTime?
+  dueDate          DateTime?
+  returnedAt       DateTime?
+  lateDays         Int       @default(0)
+  lateFeeDeducted  Float     @default(0)
+  depositRefunded  Float     @default(0)
+  reminderSent     Boolean   @default(false)
+  status           String    @default("AVAILABLE")
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([ownerId])
+  @@index([renterId])
+  @@index([status])
+}
+
+// ---------- Feature: Swap Requests & Chain Matching ----------
+model SwapPost {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  haveTitle String
+  haveValue Float
+  wantTitle String
+  wantValue Float
+  status    String   @default("OPEN") // OPEN, MATCHED, COMPLETED
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@index([status])
+}
+
+model SwapCycle {
+  id           Int               @id @default(autoincrement())
+  cycleSize    Int               // 2 (2-way) or 3 (3-way)
+  status       String            @default("PROPOSED") // PROPOSED, COMPLETED
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+  participants SwapParticipant[]
+}
+
+model SwapParticipant {
+  id               Int       @id @default(autoincrement())
+  cycleId          Int
+  cycle            SwapCycle @relation(fields: [cycleId], references: [id], onDelete: Cascade)
+  postId           Int
+  userId           Int
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  givesItem        String
+  givesValue       Float
+  receivesItem     String
+  receivesValue    Float
+  suggestedTopUp   Float     @default(0)
+  confirmedReceipt Boolean   @default(false)
+  confirmedAt      DateTime?
+
+  @@index([cycleId])
+  @@index([userId])
 }
 
 // ---------- Feature: Notifications (Ratul) ----------

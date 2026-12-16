@@ -12,8 +12,12 @@
       <span class="muted">Admin settings</span>
       <span class="spacer"></span>
       <span id="who" class="muted"></span>
+ feature/admin-dashboard-ratul
       <a href="/admin/dashboard">Admin dashboard</a>
       <a href="/admin/payments">Payments queue</a>
+
+      <a href="/fairs/bookings">Fair setup &amp; bookings</a>
+ main
       <a href="/portal">Portal</a>
       <button id="logout-btn" class="secondary small" type="button">
         Log out
@@ -112,6 +116,7 @@
             />
           </label>
 
+ feature/admin-dashboard-ratul
           <h3 class="span-2 settings-subhead">
             Fees, rentals &amp; bulk discount tiers
           </h3>
@@ -195,12 +200,30 @@
               type="number"
               min="2"
               max="1000"
+
+          <div class="span-2">
+            <h3>Seller trust score</h3>
+            <p class="muted">
+              Weights are normalized, so they do not need to add up to 100.
+              The score uses the average rating, completed orders, upheld
+              reports and missed pickups.
+            </p>
+          </div>
+
+          <label>
+            Weight: average rating
+            <input
+              name="trustWeightRating"
+              type="number"
+              min="0"
+ main
               step="1"
               required
             />
           </label>
 
           <label>
+ feature/admin-dashboard-ratul
             Bulk Tier 3: discount (%)
             <input
               name="tier3Discount"
@@ -223,47 +246,83 @@
               type="number"
               min="1"
               max="50"
+
+            Weight: completed orders
+            <input
+              name="trustWeightCompleted"
+              type="number"
+              min="0"
+              max="100"
+ main
               step="1"
               required
             />
           </label>
 
           <label>
+ feature/admin-dashboard-ratul
             Missed pickups for buyer block
             <input
               name="buyerNoShowLimit"
               type="number"
               min="1"
               max="50"
+
+            Weight: upheld reports
+            <input
+              name="trustWeightReports"
+              type="number"
+              min="0"
+              max="100"
+ main
               step="1"
               required
             />
           </label>
 
           <label>
+ feature/admin-dashboard-ratul
             Buyer block duration (days)
             <input
               name="buyerBlockDays"
               type="number"
               min="1"
               max="365"
+
+            Weight: missed pickups
+            <input
+              name="trustWeightMissed"
+              type="number"
+              min="0"
+              max="100"
+ main
               step="1"
               required
             />
           </label>
 
           <label>
+ feature/admin-dashboard-ratul
             Unconfirmed payment reminder (days)
             <input
               name="paymentUnconfirmedDays"
               type="number"
               min="1"
               max="60"
+
+            Completed orders for full score
+            <input
+              name="trustCompletedTarget"
+              type="number"
+              min="1"
+              max="500"
+ main
               step="1"
               required
             />
           </label>
 
+ feature/admin-dashboard-ratul
           <h3 class="span-2 settings-subhead">
             Seller trust score weights &amp; alert threshold
           </h3>
@@ -272,6 +331,12 @@
             Low trust alert threshold (0–100)
             <input
               name="lowTrustThreshold"
+
+          <label>
+            Trust alert threshold (out of 100)
+            <input
+              name="trustAlertThreshold"
+ main
               type="number"
               min="0"
               max="100"
@@ -280,6 +345,7 @@
             />
           </label>
 
+ feature/admin-dashboard-ratul
           <label>
             Average rating weight
             <input
@@ -328,10 +394,31 @@
             />
           </label>
 
+ main
           <div class="span-2 form-actions">
             <button type="submit" id="save-btn">Save settings</button>
           </div>
         </form>
+      </section>
+
+      <section id="trust-panel" class="panel hidden">
+        <h2>Seller trust monitor</h2>
+        <p class="muted">
+          Sellers below the alert threshold are flagged here and an alert is
+          written to the admin notifications for review alongside suspension
+          rules on the disputes page.
+        </p>
+
+        <h3>Below-threshold sellers</h3>
+        <div id="trust-sellers"></div>
+
+        <h3>Recent trust alerts</h3>
+        <p id="no-trust-alerts" class="muted hidden">No trust alerts yet.</p>
+        <div id="trust-alerts"></div>
+
+        <p>
+          <a href="/fairs/bookings">Open fair setup &amp; stall booking calendar</a>
+        </p>
       </section>
     </main>
 
