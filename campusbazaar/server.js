@@ -6,6 +6,7 @@ const crypto = require("crypto");
 const session = require("express-session");
 const bcrypt = require("bcryptjs");
 const prisma = require("./db");
+const { notify } = require("./lib/notify");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -263,6 +264,15 @@ async function applyWeeklyDrops(listing) {
       })
     ),
   ]);
+
+  await notify({
+    userId: listing.sellerId,
+    category: "PRICE_DROP",
+    title: `Weekly price drop: ${listing.title}`,
+    message: `Your listing dropped from ${listing.currentPrice} BDT to ${price} BDT.`,
+    dedupeKey: `price-drop:${listing.id}:${price}`,
+    emailQueued: true,
+  });
 
   const updated = { ...listing, currentPrice: price, nextPriceDropAt };
 
@@ -532,6 +542,10 @@ app.get("/fairs/leaderboard", (_req, res) => {
 
 app.get("/disputes", (_req, res) => {
   res.sendFile(path.join(__dirname, "public", "disputes-autoblock.html"));
+});
+
+app.get("/notifications", (_req, res) => {
+  res.sendFile(path.join(__dirname, "public", "notifications.html"));
 });
 
 // ---------- Auth API ----------
@@ -961,6 +975,24 @@ app.post("/api/orders", requireLogin, async (req, res) => {
             error: "Sorry, not enough portions left. Try a smaller quantity.",
           });
         }
+
+        await notify({
+          userId: student.id,
+          category: "ORDER_CONFIRMATION",
+          title: `Order placed: ${order.itemName}`,
+          message: `${order.quantity}x ${order.itemName} (${order.totalAmount} BDT). Handover code: ${order.handoverCode}.`,
+          dedupeKey: `food-order-placed:${order.id}`,
+          emailQueued: true,
+        });
+
+        await notify({
+          userId: listing.sellerId,
+          category: "NEW_ORDER",
+          title: `New food order: ${order.itemName}`,
+          message: `${student.name} pre-ordered ${order.quantity}x ${order.itemName} (${order.totalAmount} BDT).`,
+          dedupeKey: `food-order-new:${order.id}`,
+          emailQueued: true,
+        });
 
         return res.status(201).json({ order: publicOrder(order) });
       } catch (error) {
@@ -1403,6 +1435,9 @@ app.use("/api/fairs", require("./routes/stall-leaderboard"));
 
 // ---------- Feature: Reports, Disputes & Auto-Blocking (Faria) ----------
 app.use("/api/disputes", require("./routes/disputes-autoblock"));
+
+// ---------- Feature: Notifications (Ratul) ----------
+app.use("/api/notifications", require("./routes/notifications"));
 
 // ---------- Health check ----------
 
