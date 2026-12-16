@@ -1,9 +1,7 @@
 const express = require("express");
 const prisma = require("../db");
- feature/disputes-autoblock-Faria
 
 const { refreshSellerTrust, refreshSellerTrustIfSellerLike } = require("../trust");
- main
 
 const router = express.Router();
 
@@ -205,10 +203,8 @@ router.patch("/reports/:id/resolve", requireAdmin, async (req, res) => {
       }
     }
 
- feature/disputes-autoblock-Faria
 
     await refreshSellerTrust(report.sellerId);
- main
     res.json({ report: updatedReport, autoSuspended });
   } catch (error) {
     console.error(error);
@@ -259,12 +255,10 @@ router.post("/no-shows", requireAuth, async (req, res) => {
       select: { id: true, name: true, email: true, missedPickupCount: true, blockedUntil: true },
     });
 
- feature/disputes-autoblock-Faria
 
     // Missed pickups are one of the seller trust factors.
     await refreshSellerTrustIfSellerLike(studentId);
 
- main
     res.status(201).json({ student: updatedStudent, autoBlocked });
   } catch (error) {
     console.error(error);
@@ -281,10 +275,8 @@ router.patch("/users/:userId/unblock", requireAdmin, async (req, res) => {
       data: { isSuspended: false, suspendedReason: null, blockedUntil: null, missedPickupCount: 0 },
       select: { id: true, name: true, email: true, role: true, isSuspended: true, blockedUntil: true, missedPickupCount: true },
     });
- feature/disputes-autoblock-Faria
 
     await refreshSellerTrustIfSellerLike(userId);
- main
     res.json({ user });
   } catch (error) {
     console.error(error);

@@ -12,12 +12,10 @@
       <span class="muted">Admin settings</span>
       <span class="spacer"></span>
       <span id="who" class="muted"></span>
- feature/admin-dashboard-ratul
       <a href="/admin/dashboard">Admin dashboard</a>
       <a href="/admin/payments">Payments queue</a>
 
       <a href="/fairs/bookings">Fair setup &amp; bookings</a>
- main
       <a href="/portal">Portal</a>
       <button id="logout-btn" class="secondary small" type="button">
         Log out
@@ -116,7 +114,6 @@
             />
           </label>
 
- feature/admin-dashboard-ratul
           <h3 class="span-2 settings-subhead">
             Fees, rentals &amp; bulk discount tiers
           </h3>
@@ -216,14 +213,12 @@
               name="trustWeightRating"
               type="number"
               min="0"
- main
               step="1"
               required
             />
           </label>
 
           <label>
- feature/admin-dashboard-ratul
             Bulk Tier 3: discount (%)
             <input
               name="tier3Discount"
@@ -253,14 +248,12 @@
               type="number"
               min="0"
               max="100"
- main
               step="1"
               required
             />
           </label>
 
           <label>
- feature/admin-dashboard-ratul
             Missed pickups for buyer block
             <input
               name="buyerNoShowLimit"
@@ -274,14 +267,12 @@
               type="number"
               min="0"
               max="100"
- main
               step="1"
               required
             />
           </label>
 
           <label>
- feature/admin-dashboard-ratul
             Buyer block duration (days)
             <input
               name="buyerBlockDays"
@@ -295,14 +286,12 @@
               type="number"
               min="0"
               max="100"
- main
               step="1"
               required
             />
           </label>
 
           <label>
- feature/admin-dashboard-ratul
             Unconfirmed payment reminder (days)
             <input
               name="paymentUnconfirmedDays"
@@ -316,13 +305,11 @@
               type="number"
               min="1"
               max="500"
- main
               step="1"
               required
             />
           </label>
 
- feature/admin-dashboard-ratul
           <h3 class="span-2 settings-subhead">
             Seller trust score weights &amp; alert threshold
           </h3>
@@ -336,7 +323,6 @@
             Trust alert threshold (out of 100)
             <input
               name="trustAlertThreshold"
- main
               type="number"
               min="0"
               max="100"
@@ -345,7 +331,6 @@
             />
           </label>
 
- feature/admin-dashboard-ratul
           <label>
             Average rating weight
             <input
@@ -394,7 +379,6 @@
             />
           </label>
 
- main
           <div class="span-2 form-actions">
             <button type="submit" id="save-btn">Save settings</button>
           </div>
