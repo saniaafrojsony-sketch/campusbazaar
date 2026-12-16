@@ -90,16 +90,6 @@ model PlatformSetting {
   buyerNoShowLimit       Int      @default(3)
   buyerBlockDays         Int      @default(7)
   defaultMaxPerOrder     Int      @default(5)
- feature/admin-dashboard-ratul
-  lateFeePerDay          Float    @default(25)
-  lowTrustThreshold      Float    @default(62)
-  trustWeightRating      Float    @default(75)
-  trustWeightCompleted   Float    @default(1.5)
-  trustWeightUpheld      Float    @default(15)
-  trustWeightMissed      Float    @default(10)
-  bulkDiscountTiers      Json?
-  paymentUnconfirmedDays Int      @default(3)
-
 
   // Admin-set seller trust score weights and alert threshold.
   trustWeightRating      Float    @default(60)
@@ -108,7 +98,10 @@ model PlatformSetting {
   trustWeightMissed      Float    @default(10)
   trustCompletedTarget   Int      @default(20)
   trustAlertThreshold    Float    @default(60)
+ feature/stall-leaderboard-Faria
  main
+ main
+
  main
   updatedAt              DateTime @updatedAt
   lateFeePerDay          Float    @default(15)
