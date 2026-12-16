@@ -30,6 +30,9 @@ model User {
   studentOrders     FoodOrder[]     @relation("StudentOrders")
   sellerOrders      FoodOrder[]     @relation("SellerOrders")
   notifications     Notification[]
+  wishlistItems     WishlistItem[]
+  needRequests      NeedRequest[]
+  needReplies       NeedReply[]
 }
 
 // One row (id = 1) holds the limits the admin controls.
@@ -113,6 +116,9 @@ model BookListing {
 
   weeklyDropPercent Float    @default(10)
   nextPriceDropAt   DateTime?
+  pickupPoint       String?
+  reservedById      Int?
+  handoverCode      String?
 
   status            String   @default("OPEN")
   createdAt         DateTime @default(now())
@@ -265,4 +271,46 @@ model Notification {
   @@unique([userId, dedupeKey])
   @@index([userId, read])
   @@index([userId, createdAt])
+}
+
+// ---------- Feature: Search, Wishlist & Need Board (Ratul) ----------
+model WishlistItem {
+  id         Int      @id @default(autoincrement())
+  userId     Int
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  keyword    String   @default("")
+  courseCode String?
+  maxPrice   Float?
+  createdAt  DateTime @default(now())
+
+  @@index([userId])
+}
+
+model NeedRequest {
+  id          Int         @id @default(autoincrement())
+  userId      Int
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title       String
+  courseCode  String?
+  maxBudget   Float?
+  description String
+  status      String      @default("OPEN")
+  createdAt   DateTime    @default(now())
+  replies     NeedReply[]
+
+  @@index([userId])
+  @@index([status])
+}
+
+model NeedReply {
+  id            Int         @id @default(autoincrement())
+  needRequestId Int
+  needRequest   NeedRequest @relation(fields: [needRequestId], references: [id], onDelete: Cascade)
+  responderId   Int
+  responder     User        @relation(fields: [responderId], references: [id], onDelete: Cascade)
+  message       String
+  offeredPrice  Float?
+  createdAt     DateTime    @default(now())
+
+  @@index([needRequestId])
 }

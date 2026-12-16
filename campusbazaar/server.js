@@ -7,6 +7,7 @@ const session = require("express-session");
 const bcrypt = require("bcryptjs");
 const prisma = require("./db");
 const { notify } = require("./lib/notify");
+const { notifyWishlistMatchesForBook } = require("./lib/wishlist");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -149,6 +150,7 @@ function readBookInput(body, settings) {
   const itemType = String(body.itemType || "BOOK").toUpperCase();
   const courseCode = String(body.courseCode || "").trim().toUpperCase();
   const condition = String(body.condition || "").toUpperCase();
+  const pickupPoint = String(body.pickupPoint || "").trim();
 
   const originalPrice = Number(body.originalPrice);
   const askingPrice = Number(body.askingPrice);
@@ -200,6 +202,10 @@ function readBookInput(body, settings) {
     return { error: "Photo URL must start with http:// or https://." };
   }
 
+  if (pickupPoint.length > 60) {
+    return { error: "Pickup point must be 60 characters or fewer." };
+  }
+
   return {
     data: {
       title,
@@ -207,6 +213,7 @@ function readBookInput(body, settings) {
       itemType,
       courseCode: courseCode || null,
       condition,
+      pickupPoint: pickupPoint || null,
       originalPrice: roundMoney(originalPrice),
       suggestedPrice: suggestedBookPrice(originalPrice, condition, settings),
       askingPrice: roundMoney(askingPrice),
@@ -546,6 +553,10 @@ app.get("/disputes", (_req, res) => {
 
 app.get("/notifications", (_req, res) => {
   res.sendFile(path.join(__dirname, "public", "notifications.html"));
+});
+
+app.get("/wishlist", (_req, res) => {
+  res.sendFile(path.join(__dirname, "public", "wishlist.html"));
 });
 
 // ---------- Auth API ----------
@@ -1252,6 +1263,8 @@ app.post("/api/seller/books", requireSeller, async (req, res) => {
       },
     });
 
+    await notifyWishlistMatchesForBook(book);
+
     res.status(201).json({ book });
   } catch (error) {
     console.error(error);
@@ -1345,15 +1358,24 @@ app.patch("/api/seller/books/:id/close", requireSeller, async (req, res) => {
   }
 });
 
-// Public list of open books. Anyone can browse; no login needed.
+// Public list of open and reserved books. Anyone can browse; no login needed.
 app.get("/api/books", async (req, res) => {
   try {
     const q = String(req.query.q || "").trim();
     const courseCode = String(req.query.courseCode || "").trim();
     const condition = String(req.query.condition || "").toUpperCase();
     const type = String(req.query.type || "").toUpperCase();
+    const pickup = String(
+      req.query.pickup || req.query.pickupPoint || ""
+    ).trim();
+    const sort = String(req.query.sort || "newest").trim().toLowerCase();
 
-    const where = { status: "OPEN" };
+    const hasMin = req.query.minPrice !== "" && req.query.minPrice != null;
+    const hasMax = req.query.maxPrice !== "" && req.query.maxPrice != null;
+    const minPrice = hasMin ? Number(req.query.minPrice) : null;
+    const maxPrice = hasMax ? Number(req.query.maxPrice) : null;
+
+    const where = { status: { in: ["OPEN", "RESERVED"] } };
 
     if (BOOK_CONDITIONS.includes(condition)) {
       where.condition = condition;
@@ -1371,16 +1393,47 @@ app.get("/api/books", async (req, res) => {
       where.title = { contains: q, mode: "insensitive" };
     }
 
-    const books = await prisma.bookListing.findMany({
+    if (pickup) {
+      where.pickupPoint = { contains: pickup, mode: "insensitive" };
+    }
+
+    const rawBooks = await prisma.bookListing.findMany({
       where,
       orderBy: { createdAt: "desc" },
       include: {
-        seller: { select: { name: true } },
+        seller: { select: { id: true, name: true } },
         _count: { select: { priceChanges: true } },
       },
     });
 
-    res.json({ books: await Promise.all(books.map(applyWeeklyDrops)) });
+    let books = await Promise.all(rawBooks.map(applyWeeklyDrops));
+
+    if (minPrice !== null && Number.isFinite(minPrice)) {
+      books = books.filter((b) => b.currentPrice >= minPrice);
+    }
+    if (maxPrice !== null && Number.isFinite(maxPrice)) {
+      books = books.filter((b) => b.currentPrice <= maxPrice);
+    }
+
+    if (sort === "price_asc") {
+      books.sort((a, b) => a.currentPrice - b.currentPrice);
+    } else if (sort === "price_desc") {
+      books.sort((a, b) => b.currentPrice - a.currentPrice);
+    } else if (sort === "discount_desc") {
+      books.sort(
+        (a, b) =>
+          b.askingPrice - b.currentPrice - (a.askingPrice - a.currentPrice)
+      );
+    }
+
+    const viewerId = req.session?.user?.id || null;
+    const safeBooks = books.map((book) => ({
+      ...book,
+      handoverCode:
+        viewerId && book.reservedById === viewerId ? book.handoverCode : null,
+    }));
+
+    res.json({ books: safeBooks });
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: "Could not load the books." });
@@ -1438,6 +1491,9 @@ app.use("/api/disputes", require("./routes/disputes-autoblock"));
 
 // ---------- Feature: Notifications (Ratul) ----------
 app.use("/api/notifications", require("./routes/notifications"));
+
+// ---------- Feature: Search, Wishlist & Need Board (Ratul) ----------
+app.use("/api", require("./routes/search-wishlist"));
 
 // ---------- Health check ----------
 

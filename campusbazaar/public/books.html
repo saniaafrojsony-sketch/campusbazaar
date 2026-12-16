@@ -12,12 +12,15 @@
       <span class="muted">Books &amp; items</span>
       <span class="spacer"></span>
       <a href="/">Home</a>
+      <a href="/wishlist">Wishlist</a>
       <a href="/seller/books">Sell a book</a>
       <a href="/portal">Portal</a>
       <a href="/login">Log in</a>
     </header>
 
     <main class="dash">
+      <p id="message" class="message hidden"></p>
+
       <section class="panel">
         <h1>Second-hand books and items</h1>
         <p class="muted">
@@ -56,6 +59,31 @@
               <option value="">Books and items</option>
               <option value="BOOK">Books only</option>
               <option value="OTHER">Other items</option>
+            </select>
+          </label>
+
+          <label>
+            Min price (BDT)
+            <input name="minPrice" type="number" min="0" step="1" placeholder="0" />
+          </label>
+
+          <label>
+            Max price (BDT)
+            <input name="maxPrice" type="number" min="0" step="1" placeholder="5000" />
+          </label>
+
+          <label>
+            Pickup point
+            <input name="pickup" type="text" placeholder="Library gate, Canteen..." />
+          </label>
+
+          <label>
+            Sort by
+            <select name="sort">
+              <option value="newest">Newest first</option>
+              <option value="price_asc">Price: low to high</option>
+              <option value="price_desc">Price: high to low</option>
+              <option value="discount_desc">Biggest price drop</option>
             </select>
           </label>
 
