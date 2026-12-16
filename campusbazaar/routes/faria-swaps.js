@@ -204,63 +204,87 @@ router.post("/", requireAuth, async (req, res) => {
 router.patch("/cycles/:cycleId/confirm", requireAuth, async (req, res) => {
   try {
     const cycleId = Number(req.params.cycleId);
-    const participant = await prisma.swapParticipant.findFirst({
-      where: { cycleId, userId: req.session.user.id },
+    const userId = req.user.id;
+
+    const cycle = await prisma.swapCycle.findUnique({
+      where: { id: cycleId },
+      include: {
+        participants: {
+          include: { user: { select: { id: true, name: true, email: true } } },
+        },
+      },
     });
 
-    if (!participant) {
-      return res.status(403).json({ error: "You are not part of this swap chain." });
+    if (!cycle) return res.status(404).json({ error: "Swap cycle not found." });
+
+    const myLeg = cycle.participants.find((p) => p.userId === userId);
+    if (!myLeg) {
+      return res.status(403).json({ error: "You are not a participant in this swap cycle." });
     }
 
-    await prisma.swapParticipant.update({
-      where: { id: participant.id },
-      data: { confirmedReceipt: true, confirmedAt: new Date() },
+    if (!myLeg.confirmedReceipt) {
+      await prisma.swapParticipant.update({
+        where: { id: myLeg.id },
+        data: { confirmedReceipt: true, confirmedAt: new Date() },
+      });
+    }
+
+    const updatedParticipants = await prisma.swapParticipant.findMany({
+      where: { cycleId },
+      include: { user: { select: { id: true, name: true, email: true } } },
+      orderBy: { id: "asc" },
     });
 
-    const allParticipants = await prisma.swapParticipant.findMany({ where: { cycleId } });
-    const allConfirmed = allParticipants.every((p) => p.confirmedReceipt);
+    const allConfirmed = updatedParticipants.every((p) => p.confirmedReceipt);
 
-    if (allConfirmed) {
+    if (allConfirmed && cycle.status !== "COMPLETED") {
+      const completedAt = new Date();
+
       await prisma.swapCycle.update({
         where: { id: cycleId },
         data: { status: "COMPLETED" },
       });
+
+      const postIds = updatedParticipants.map((p) => p.postId);
       await prisma.swapPost.updateMany({
-        where: { id: { in: allParticipants.map((p) => p.postId) } },
+        where: { id: { in: postIds } },
         data: { status: "COMPLETED" },
+      });
+
+      // Log a full transaction receipt notification for every participant
+      const chainSummary = updatedParticipants
+        .map(
+          (p) =>
+            `${p.user.name}: gave "${p.givesItem}" (${p.givesValue} BDT) → received "${p.receivesItem}" (${p.receivesValue} BDT) | Top-up: ${
+              p.suggestedTopUp > 0
+                ? `Paid ${p.suggestedTopUp} BDT`
+                : p.suggestedTopUp < 0
+                ? `Received ${Math.abs(p.suggestedTopUp)} BDT`
+                : "0 BDT"
+            }`
+        )
+        .join("\n");
+
+      await prisma.notificationLog.createMany({
+        data: updatedParticipants.map((p) => ({
+          userId: p.user.id,
+          emailTo: p.user.email,
+          subject: `CampusBazaar Swap Receipt — ${cycle.cycleSize}-Way Cycle #${cycle.id}`,
+          body: `Receipt #SWAP-${cycle.id}-${p.id}\nCompleted At: ${completedAt.toISOString()}\nParticipant: ${p.user.name} (${p.user.email})\nGave: ${p.givesItem} (${p.givesValue} BDT)\nReceived: ${p.receivesItem} (${p.receivesValue} BDT)\nTop-Up Settlement: ${
+            p.suggestedTopUp > 0
+              ? `Pay ${p.suggestedTopUp} BDT`
+              : p.suggestedTopUp < 0
+              ? `Receive ${Math.abs(p.suggestedTopUp)} BDT`
+              : "0 BDT (Even Swap)"
+          }\n\nFull Chain:\n${chainSummary}`,
+        })),
       });
     }
 
-    res.json({ confirmed: true, cycleCompleted: allConfirmed });
+    res.json({ cycleCompleted: allConfirmed });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Could not confirm swap receipt." });
   }
+  
 });
-
-// List all swap posts and proposed/completed 2-way & 3-way swap cycles
-router.get("/", async (_req, res) => {
-  try {
-    const [posts, cycles] = await Promise.all([
-      prisma.swapPost.findMany({
-        orderBy: { createdAt: "desc" },
-        include: { user: { select: { id: true, name: true } } },
-      }),
-      prisma.swapCycle.findMany({
-        orderBy: { createdAt: "desc" },
-        include: {
-          participants: {
-            include: { user: { select: { id: true, name: true } } },
-          },
-        },
-      }),
-    ]);
-
-    res.json({ posts, cycles });
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: "Could not load swap data." });
-  }
-});
-
-module.exports = router;
