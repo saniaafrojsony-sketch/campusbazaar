@@ -52,6 +52,14 @@ model PlatformSetting {
   buyerNoShowLimit       Int      @default(3)
   buyerBlockDays         Int      @default(7)
   defaultMaxPerOrder     Int      @default(5)
+  lateFeePerDay          Float    @default(25)
+  lowTrustThreshold      Float    @default(62)
+  trustWeightRating      Float    @default(75)
+  trustWeightCompleted   Float    @default(1.5)
+  trustWeightUpheld      Float    @default(15)
+  trustWeightMissed      Float    @default(10)
+  bulkDiscountTiers      Json?
+  paymentUnconfirmedDays Int      @default(3)
   updatedAt              DateTime @updatedAt
 }
 

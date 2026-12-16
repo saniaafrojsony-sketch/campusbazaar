@@ -11,7 +11,8 @@
     "db:seed": "node prisma/seed.js",
     "db:demo-notifications": "node scripts/demo-notifications.js",
     "db:studio": "prisma studio",
-    "check:faria": "node scripts/check-faria-features.js"
+    "check:faria": "node scripts/check-faria-features.js",
+    "check:ratul": "node scripts/check-ratul-features.js"
   },
   "keywords": [],
   "author": "",

@@ -12,6 +12,12 @@ const { notifyWishlistMatchesForBook } = require("./lib/wishlist");
 const app = express();
 const PORT = process.env.PORT || 3000;
 
+const DEFAULT_BULK_TIERS = [
+  { minMeals: 10, discountPercent: 8 },
+  { minMeals: 25, discountPercent: 14 },
+  { minMeals: 50, discountPercent: 20 },
+];
+
 // Used until the admin saves settings (and as a safety net if the row is missing).
 const DEFAULT_SETTINGS = {
   minFoodPrice: 20,
@@ -21,6 +27,18 @@ const DEFAULT_SETTINGS = {
   goodFactor: 0.6,
   fairFactor: 0.4,
   defaultMaxPerOrder: 5,
+  platformFeePercent: 5,
+  lateFeePerDay: 25,
+  lowTrustThreshold: 62,
+  sellerReportLimit: 3,
+  buyerNoShowLimit: 3,
+  buyerBlockDays: 7,
+  trustWeightRating: 75,
+  trustWeightCompleted: 1.5,
+  trustWeightUpheld: 15,
+  trustWeightMissed: 10,
+  bulkDiscountTiers: DEFAULT_BULK_TIERS,
+  paymentUnconfirmedDays: 3,
 };
 
 const FOOD_CATEGORIES = ["MAIN", "SNACK", "DESSERT", "DRINK", "OTHER"];
@@ -112,14 +130,41 @@ async function getSettings() {
 
 // Only these fields are safe to show in the browser.
 function publicSettings(settings) {
+  const tiers = Array.isArray(settings.bulkDiscountTiers)
+    ? settings.bulkDiscountTiers
+    : DEFAULT_BULK_TIERS;
+
   return {
-    minFoodPrice: settings.minFoodPrice,
-    maxFoodPrice: settings.maxFoodPrice,
-    weeklyPriceDropPercent: settings.weeklyPriceDropPercent,
-    likeNewFactor: settings.likeNewFactor,
-    goodFactor: settings.goodFactor,
-    fairFactor: settings.fairFactor,
-    defaultMaxPerOrder: settings.defaultMaxPerOrder ?? 5,
+    minFoodPrice: settings.minFoodPrice ?? DEFAULT_SETTINGS.minFoodPrice,
+    maxFoodPrice: settings.maxFoodPrice ?? DEFAULT_SETTINGS.maxFoodPrice,
+    weeklyPriceDropPercent:
+      settings.weeklyPriceDropPercent ?? DEFAULT_SETTINGS.weeklyPriceDropPercent,
+    likeNewFactor: settings.likeNewFactor ?? DEFAULT_SETTINGS.likeNewFactor,
+    goodFactor: settings.goodFactor ?? DEFAULT_SETTINGS.goodFactor,
+    fairFactor: settings.fairFactor ?? DEFAULT_SETTINGS.fairFactor,
+    defaultMaxPerOrder:
+      settings.defaultMaxPerOrder ?? DEFAULT_SETTINGS.defaultMaxPerOrder,
+    platformFeePercent:
+      settings.platformFeePercent ?? DEFAULT_SETTINGS.platformFeePercent,
+    lateFeePerDay: settings.lateFeePerDay ?? DEFAULT_SETTINGS.lateFeePerDay,
+    lowTrustThreshold:
+      settings.lowTrustThreshold ?? DEFAULT_SETTINGS.lowTrustThreshold,
+    sellerReportLimit:
+      settings.sellerReportLimit ?? DEFAULT_SETTINGS.sellerReportLimit,
+    buyerNoShowLimit:
+      settings.buyerNoShowLimit ?? DEFAULT_SETTINGS.buyerNoShowLimit,
+    buyerBlockDays: settings.buyerBlockDays ?? DEFAULT_SETTINGS.buyerBlockDays,
+    trustWeightRating:
+      settings.trustWeightRating ?? DEFAULT_SETTINGS.trustWeightRating,
+    trustWeightCompleted:
+      settings.trustWeightCompleted ?? DEFAULT_SETTINGS.trustWeightCompleted,
+    trustWeightUpheld:
+      settings.trustWeightUpheld ?? DEFAULT_SETTINGS.trustWeightUpheld,
+    trustWeightMissed:
+      settings.trustWeightMissed ?? DEFAULT_SETTINGS.trustWeightMissed,
+    bulkDiscountTiers: tiers,
+    paymentUnconfirmedDays:
+      settings.paymentUnconfirmedDays ?? DEFAULT_SETTINGS.paymentUnconfirmedDays,
   };
 }
 
@@ -441,14 +486,62 @@ function readFoodInput(body, settings) {
   };
 }
 
-// Read and check the admin settings form. Returns { data } or { error }.
-function readSettingsInput(body) {
-  const minFoodPrice = Number(body.minFoodPrice);
-  const maxFoodPrice = Number(body.maxFoodPrice);
-  const weeklyPriceDropPercent = Number(body.weeklyPriceDropPercent);
-  const likeNewFactor = Number(body.likeNewFactor);
-  const goodFactor = Number(body.goodFactor);
-  const fairFactor = Number(body.fairFactor);
+// Read and check the admin settings form. Merges partial updates over current settings.
+function readSettingsInput(body, current) {
+  const cur = publicSettings(current || DEFAULT_SETTINGS);
+  const pickNum = (val, fallback) =>
+    val !== undefined && val !== "" && val !== null ? Number(val) : fallback;
+
+  const minFoodPrice = pickNum(body.minFoodPrice, cur.minFoodPrice);
+  const maxFoodPrice = pickNum(body.maxFoodPrice, cur.maxFoodPrice);
+  const weeklyPriceDropPercent = pickNum(
+    body.weeklyPriceDropPercent,
+    cur.weeklyPriceDropPercent
+  );
+  const likeNewFactor = pickNum(body.likeNewFactor, cur.likeNewFactor);
+  const goodFactor = pickNum(body.goodFactor, cur.goodFactor);
+  const fairFactor = pickNum(body.fairFactor, cur.fairFactor);
+  const platformFeePercent = pickNum(
+    body.platformFeePercent,
+    cur.platformFeePercent
+  );
+  const lateFeePerDay = pickNum(body.lateFeePerDay, cur.lateFeePerDay);
+  const lowTrustThreshold = pickNum(
+    body.lowTrustThreshold,
+    cur.lowTrustThreshold
+  );
+  const sellerReportLimit = pickNum(
+    body.sellerReportLimit ?? body.upheldReportsForSuspension,
+    cur.sellerReportLimit
+  );
+  const buyerNoShowLimit = pickNum(
+    body.buyerNoShowLimit ?? body.missedPickupsForBlock,
+    cur.buyerNoShowLimit
+  );
+  const buyerBlockDays = pickNum(
+    body.buyerBlockDays ?? body.blockDurationDays,
+    cur.buyerBlockDays
+  );
+  const trustWeightRating = pickNum(
+    body.trustWeightRating,
+    cur.trustWeightRating
+  );
+  const trustWeightCompleted = pickNum(
+    body.trustWeightCompleted,
+    cur.trustWeightCompleted
+  );
+  const trustWeightUpheld = pickNum(
+    body.trustWeightUpheld,
+    cur.trustWeightUpheld
+  );
+  const trustWeightMissed = pickNum(
+    body.trustWeightMissed,
+    cur.trustWeightMissed
+  );
+  const paymentUnconfirmedDays = pickNum(
+    body.paymentUnconfirmedDays,
+    cur.paymentUnconfirmedDays
+  );
 
   if (
     !Number.isFinite(minFoodPrice) ||
@@ -486,6 +579,123 @@ function readSettingsInput(body) {
     }
   }
 
+  if (
+    !Number.isFinite(platformFeePercent) ||
+    platformFeePercent < 0 ||
+    platformFeePercent > 50
+  ) {
+    return { error: "Platform fee must be between 0 and 50 percent." };
+  }
+
+  if (
+    !Number.isFinite(lateFeePerDay) ||
+    lateFeePerDay < 0 ||
+    lateFeePerDay > 5000
+  ) {
+    return { error: "Late fee per day must be between 0 and 5000 BDT." };
+  }
+
+  if (
+    !Number.isFinite(lowTrustThreshold) ||
+    lowTrustThreshold < 0 ||
+    lowTrustThreshold > 100
+  ) {
+    return { error: "Low trust score threshold must be between 0 and 100." };
+  }
+
+  if (
+    !Number.isInteger(sellerReportLimit) ||
+    sellerReportLimit < 1 ||
+    sellerReportLimit > 50
+  ) {
+    return {
+      error: "Upheld reports for suspension must be a whole number (1 to 50).",
+    };
+  }
+
+  if (
+    !Number.isInteger(buyerNoShowLimit) ||
+    buyerNoShowLimit < 1 ||
+    buyerNoShowLimit > 50
+  ) {
+    return {
+      error: "Missed pickups for block must be a whole number (1 to 50).",
+    };
+  }
+
+  if (
+    !Number.isInteger(buyerBlockDays) ||
+    buyerBlockDays < 1 ||
+    buyerBlockDays > 365
+  ) {
+    return {
+      error: "Block duration must be a whole number of days (1 to 365).",
+    };
+  }
+
+  if (
+    !Number.isInteger(paymentUnconfirmedDays) ||
+    paymentUnconfirmedDays < 1 ||
+    paymentUnconfirmedDays > 60
+  ) {
+    return {
+      error:
+        "Payment overdue reminder days must be a whole number (1 to 60).",
+    };
+  }
+
+  const weights = [
+    ["Rating weight", trustWeightRating],
+    ["Completed order weight", trustWeightCompleted],
+    ["Upheld report penalty", trustWeightUpheld],
+    ["Missed pickup penalty", trustWeightMissed],
+  ];
+  for (const [label, weight] of weights) {
+    if (!Number.isFinite(weight) || weight < 0 || weight > 500) {
+      return { error: `${label} must be between 0 and 500.` };
+    }
+  }
+
+  let bulkDiscountTiers = cur.bulkDiscountTiers;
+  if (body.bulkDiscountTiers !== undefined) {
+    let parsed = body.bulkDiscountTiers;
+    if (typeof parsed === "string") {
+      try {
+        parsed = JSON.parse(parsed);
+      } catch (_err) {
+        return { error: "Bulk discount tiers must be valid JSON." };
+      }
+    }
+    if (!Array.isArray(parsed) || parsed.length === 0 || parsed.length > 10) {
+      return { error: "Bulk discount tiers must be a list of 1 to 10 tiers." };
+    }
+
+    const cleanedTiers = [];
+    for (const tier of parsed) {
+      const minMeals = Number(tier && tier.minMeals);
+      const discountPercent = Number(tier && tier.discountPercent);
+      if (
+        !Number.isInteger(minMeals) ||
+        minMeals < 2 ||
+        minMeals > 1000 ||
+        !Number.isFinite(discountPercent) ||
+        discountPercent <= 0 ||
+        discountPercent > 90
+      ) {
+        return {
+          error:
+            "Each bulk tier needs a whole meal minimum (2-1000) and discount (0-90%).",
+        };
+      }
+      cleanedTiers.push({
+        minMeals,
+        discountPercent: Math.round(discountPercent * 100) / 100,
+      });
+    }
+    cleanedTiers.sort((a, b) => a.minMeals - b.minMeals);
+    bulkDiscountTiers = cleanedTiers;
+  }
+
   // Keep prices to two decimals so the dashboard never shows long fractions.
   const round = (value) => Math.round(value * 100) / 100;
 
@@ -497,6 +707,18 @@ function readSettingsInput(body) {
       likeNewFactor: round(likeNewFactor),
       goodFactor: round(goodFactor),
       fairFactor: round(fairFactor),
+      platformFeePercent: round(platformFeePercent),
+      lateFeePerDay: round(lateFeePerDay),
+      lowTrustThreshold: round(lowTrustThreshold),
+      sellerReportLimit,
+      buyerNoShowLimit,
+      buyerBlockDays,
+      trustWeightRating: round(trustWeightRating),
+      trustWeightCompleted: round(trustWeightCompleted),
+      trustWeightUpheld: round(trustWeightUpheld),
+      trustWeightMissed: round(trustWeightMissed),
+      bulkDiscountTiers,
+      paymentUnconfirmedDays,
     },
   };
 }
@@ -565,6 +787,10 @@ app.get("/payments", (_req, res) => {
 
 app.get("/admin/payments", (_req, res) => {
   res.sendFile(path.join(__dirname, "public", "admin-payments.html"));
+});
+
+app.get("/admin/dashboard", (_req, res) => {
+  res.sendFile(path.join(__dirname, "public", "admin-dashboard.html"));
 });
 
 // ---------- Auth API ----------
@@ -1470,10 +1696,11 @@ app.get("/api/admin/settings", requireAdmin, async (_req, res) => {
   }
 });
 
-// Save new limits. Only new listings are checked against them.
+// Save new limits. Only new listings and new payment tasks are checked against them.
 app.patch("/api/admin/settings", requireAdmin, async (req, res) => {
   try {
-    const input = readSettingsInput(req.body);
+    const current = await getSettings();
+    const input = readSettingsInput(req.body, current);
     if (input.error) {
       return res.status(400).json({ error: input.error });
     }
@@ -1505,6 +1732,9 @@ app.use("/api", require("./routes/search-wishlist"));
 
 // ---------- Feature: Payment Tracker & Ledger (Ratul) ----------
 app.use("/api", require("./routes/payment-tracker"));
+
+// ---------- Feature: Admin Dashboard & Analytics (Ratul) ----------
+app.use("/api/admin", require("./routes/admin-dashboard"));
 
 // ---------- Health check ----------
 
