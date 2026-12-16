@@ -30,6 +30,8 @@ model User {
   managedStalls     FairStall[]     @relation("ClubRepStalls")
   studentOrders     FoodOrder[]     @relation("StudentOrders")
   sellerOrders      FoodOrder[]     @relation("SellerOrders")
+  rentalsOwned     BookRental[] @relation("BookOwnerRentals")
+  rentalsTaken     BookRental[] @relation("BookRenterRentals")
 }
 
 // One row (id = 1) holds the limits the admin controls.
@@ -48,6 +50,7 @@ model PlatformSetting {
   buyerBlockDays         Int      @default(7)
   defaultMaxPerOrder     Int      @default(5)
   updatedAt              DateTime @updatedAt
+  lateFeePerDay    Float        @default(15)
 }
 
 model FoodListing {
@@ -246,5 +249,33 @@ model FoodOrder {
 
   @@index([studentId])
   @@index([sellerId, pickupStart])
+  @@index([status])
+}
+
+model BookRental {
+  id               Int       @id @default(autoincrement())
+  bookTitle        String
+  courseCode       String?
+  ownerId          Int
+  owner            User      @relation("BookOwnerRentals", fields: [ownerId], references: [id], onDelete: Cascade)
+  renterId         Int?
+  renter           User?     @relation("BookRenterRentals", fields: [renterId], references: [id], onDelete: SetNull)
+  rentalDays       Int
+  rentalFee        Float
+  depositAmount    Float
+  lateFeePerDay    Float     @default(15)
+  rentedAt         DateTime?
+  dueDate          DateTime?
+  returnedAt       DateTime?
+  lateDays         Int       @default(0)
+  lateFeeDeducted  Float     @default(0)
+  depositRefunded  Float     @default(0)
+  reminderSent     Boolean   @default(false)
+  status           String    @default("AVAILABLE")
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([ownerId])
+  @@index([renterId])
   @@index([status])
 }
