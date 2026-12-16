@@ -2056,10 +2056,8 @@ app.get("/faria/rentals", (_req, res) => {
 });
 
 // ---------- Mount Hook: Branch 2 (Swap Requests & Chain Matching) ----------
-app.use("/api/faria/swaps", require("./routes/swaps"));
-app.get("/faria/swaps", (_req, res) => {
-  res.sendFile(path.join(__dirname, "public", "swaps.html"));
-});
+app.use("/api/faria/swaps", require("./routes/faria-swaps"));
+app.get("/faria/swaps", (_req, res) => res.sendFile(path.join(__dirname, "public", "faria-swaps.html")));
 
 // ---------- Feature: Notifications (Ratul) ----------
 app.use("/api/notifications", require("./routes/notifications"));
