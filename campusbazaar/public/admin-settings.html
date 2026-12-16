@@ -12,6 +12,7 @@
       <span class="muted">Admin settings</span>
       <span class="spacer"></span>
       <span id="who" class="muted"></span>
+      <a href="/fairs/bookings">Fair setup &amp; bookings</a>
       <a href="/portal">Portal</a>
       <button id="logout-btn" class="secondary small" type="button">
         Log out
@@ -107,10 +108,111 @@
             />
           </label>
 
+          <div class="span-2">
+            <h3>Seller trust score</h3>
+            <p class="muted">
+              Weights are normalized, so they do not need to add up to 100.
+              The score uses the average rating, completed orders, upheld
+              reports and missed pickups.
+            </p>
+          </div>
+
+          <label>
+            Weight: average rating
+            <input
+              name="trustWeightRating"
+              type="number"
+              min="0"
+              max="100"
+              step="1"
+              required
+            />
+          </label>
+
+          <label>
+            Weight: completed orders
+            <input
+              name="trustWeightCompleted"
+              type="number"
+              min="0"
+              max="100"
+              step="1"
+              required
+            />
+          </label>
+
+          <label>
+            Weight: upheld reports
+            <input
+              name="trustWeightReports"
+              type="number"
+              min="0"
+              max="100"
+              step="1"
+              required
+            />
+          </label>
+
+          <label>
+            Weight: missed pickups
+            <input
+              name="trustWeightMissed"
+              type="number"
+              min="0"
+              max="100"
+              step="1"
+              required
+            />
+          </label>
+
+          <label>
+            Completed orders for full score
+            <input
+              name="trustCompletedTarget"
+              type="number"
+              min="1"
+              max="500"
+              step="1"
+              required
+            />
+          </label>
+
+          <label>
+            Trust alert threshold (out of 100)
+            <input
+              name="trustAlertThreshold"
+              type="number"
+              min="0"
+              max="100"
+              step="1"
+              required
+            />
+          </label>
+
           <div class="span-2 form-actions">
             <button type="submit" id="save-btn">Save settings</button>
           </div>
         </form>
+      </section>
+
+      <section id="trust-panel" class="panel hidden">
+        <h2>Seller trust monitor</h2>
+        <p class="muted">
+          Sellers below the alert threshold are flagged here and an alert is
+          written to the admin notifications for review alongside suspension
+          rules on the disputes page.
+        </p>
+
+        <h3>Below-threshold sellers</h3>
+        <div id="trust-sellers"></div>
+
+        <h3>Recent trust alerts</h3>
+        <p id="no-trust-alerts" class="muted hidden">No trust alerts yet.</p>
+        <div id="trust-alerts"></div>
+
+        <p>
+          <a href="/fairs/bookings">Open fair setup &amp; stall booking calendar</a>
+        </p>
       </section>
     </main>
 

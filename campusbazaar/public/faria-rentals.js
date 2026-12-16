@@ -20,6 +20,32 @@ async function api(url, options = {}) {
   return data;
 }
 
+function escapeHtml(value) {
+  return String(value == null ? "" : value)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
+function starsText(stars) {
+  const count = Math.max(0, Math.min(5, Number(stars) || 0));
+  return "★".repeat(count) + "☆".repeat(5 - count);
+}
+
+function sellerTrustText(owner) {
+  const rating =
+    owner.ratingCount > 0
+      ? "★ " + Number(owner.averageRating).toFixed(1) + " (" + owner.ratingCount + ")"
+      : "No ratings yet";
+  const trust =
+    owner.trustScore == null
+      ? ""
+      : " - Trust " + Number(owner.trustScore).toFixed(0) + "/100";
+  return ' <span class="trust-line">' + rating + trust + "</span>";
+}
+
 async function loadRentals() {
   try {
     const me = await api("/api/me");
@@ -41,7 +67,7 @@ async function loadRentals() {
                     <span class="badge ${r.status === "AVAILABLE" ? "badge-open" : r.status === "ACTIVE" ? "badge-sold-out" : "badge-closed"}">${r.status}</span>
                   </div>
                   ${r.courseCode ? `<p class="tags"><span class="tag">${r.courseCode}</span></p>` : ""}
-                  <p class="muted">Owner: ${r.owner.name} | Period: ${r.rentalDays} days</p>
+                  <p class="muted">Owner: <a href="/sellers/${r.owner.id}">${escapeHtml(r.owner.name)}</a>${sellerTrustText(r.owner)} | Period: ${r.rentalDays} days</p>
                   <p class="food-price">Fee: ${r.rentalFee} BDT | Deposit: ${r.depositAmount} BDT</p>
                   <p class="muted">Late Fee Rate: ${r.lateFeePerDay} BDT/day</p>
                   ${r.dueDate ? `<p class="muted">Due Date: ${new Date(r.dueDate).toLocaleString()} ${s.isDueSoon ? "<strong>(Due Soon!)</strong>" : ""}</p>` : ""}
@@ -54,6 +80,13 @@ async function loadRentals() {
                   ${
                     r.status === "RETURNED"
                       ? `<p class="muted" style="color: var(--success);">Returned • Late Days: ${r.lateDays} • Deducted: ${r.lateFeeDeducted} BDT • Refunded: ${r.depositRefunded} BDT</p>`
+                      : ""
+                  }
+                  ${
+                    r.rating
+                      ? `<p class="muted">Owner rating: <span class="stars">${starsText(r.rating.stars)}</span> (${r.rating.stars}/5)${r.rating.comment ? " - " + escapeHtml(r.rating.comment) : ""}</p>`
+                      : r.status === "RETURNED" && currentUser && r.renterId === currentUser.id
+                      ? `<div class="card-actions"><button type="button" class="small" onclick="rateOwner(${r.id})">Rate Owner</button></div>`
                       : ""
                   }
                   <div class="card-actions">
@@ -84,6 +117,27 @@ window.confirmReturn = async function (id) {
   try {
     const { rental } = await api(`/api/faria/rentals/${id}/confirm-return`, { method: "PATCH" });
     showMessage(`Return confirmed. Late fee deducted: ${rental.lateFeeDeducted} BDT. Deposit refunded: ${rental.depositRefunded} BDT.`, "success");
+    await loadRentals();
+  } catch (err) {
+    showMessage(err.message);
+  }
+};
+
+window.rateOwner = async function (id) {
+  const starsRaw = prompt("Rate the book owner from 1 to 5 stars:");
+  if (starsRaw === null) return;
+  const stars = Number(starsRaw);
+  if (!Number.isInteger(stars) || stars < 1 || stars > 5) {
+    showMessage("Enter a whole number from 1 to 5 stars.");
+    return;
+  }
+  const comment = prompt("Optional comment (max 500 characters):") || "";
+  try {
+    await api("/api/ratings", {
+      method: "POST",
+      body: JSON.stringify({ orderType: "RENTAL", orderId: id, stars, comment }),
+    });
+    showMessage("Owner rating saved. Thank you!", "success");
     await loadRentals();
   } catch (err) {
     showMessage(err.message);
