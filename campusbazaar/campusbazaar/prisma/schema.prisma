@@ -1,0 +1,402 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                Int             @id @default(autoincrement())
+  name              String
+  email             String          @unique
+  passwordHash      String
+  role              String          @default("STUDENT")
+  // Saved from the profile page. Used to warn the student before ordering
+  // an item that contains one of these allergens.
+  allergens         String[]        @default([])
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+  foodListings      FoodListing[]
+  bookListings      BookListing[]
+  isSuspended       Boolean         @default(false)
+  suspendedReason   String?
+  blockedUntil      DateTime?
+  missedPickupCount Int             @default(0)
+  reportsFiled      DisputeReport[] @relation("ReporterReports")
+  reportsReceived   DisputeReport[] @relation("SellerReports")
+  managedStalls     FairStall[]     @relation("ClubRepStalls")
+  studentOrders     FoodOrder[]     @relation("StudentOrders")
+  sellerOrders      FoodOrder[]     @relation("SellerOrders")
+}
+
+// One row (id = 1) holds the limits the admin controls.
+// The server falls back to the same defaults if this row does not exist yet.
+model PlatformSetting {
+  id                     Int      @id @default(1)
+  minFoodPrice           Float    @default(20)
+  maxFoodPrice           Float    @default(500)
+  weeklyPriceDropPercent Float    @default(10)
+  likeNewFactor          Float    @default(0.75)
+  goodFactor             Float    @default(0.6)
+  fairFactor             Float    @default(0.4)
+  platformFeePercent     Float    @default(5.0)
+  sellerReportLimit      Int      @default(3)
+  buyerNoShowLimit       Int      @default(3)
+  buyerBlockDays         Int      @default(7)
+  defaultMaxPerOrder     Int      @default(5)
+  updatedAt              DateTime @updatedAt
+}
+
+model FoodListing {
+  id           Int      @id @default(autoincrement())
+  sellerId     Int
+  seller       User     @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+
+  name         String
+  photoUrl     String?
+  price        Float
+  quantityCap  Int
+  quantityLeft Int
+
+  // MAIN, SNACK, DESSERT, DRINK or OTHER.
+  category     String   @default("OTHER")
+  // Fixed allergen names (nuts, dairy, gluten, ...) so student profiles
+  // can be compared against them exactly.
+  allergens    String[] @default([])
+  isHalal      Boolean  @default(false)
+  isVeg        Boolean  @default(false)
+
+  // Where and when the buyer can collect the food.
+  pickupPoint  String   @default("Campus")
+  // Most pieces one student may order at a time.
+  maxPerOrder  Int      @default(5)
+  // Optional "consume within" notice in hours.
+  consumeWithinHours Int?
+
+  orderCutoff  DateTime
+  pickupStart  DateTime
+  pickupEnd    DateTime
+
+  status       String   @default("OPEN")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  orders       FoodOrder[]
+
+  @@index([sellerId])
+  @@index([category])
+  @@index([pickupPoint])
+}
+
+// Second-hand books and other items. Sellers set a floor price, and the
+// current price drops by the admin-set percentage every week until it reaches
+// that floor. Every drop is saved in PriceChange so buyers can see the history.
+model BookListing {
+  id                Int      @id @default(autoincrement())
+  sellerId          Int
+  seller            User     @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+
+  itemType          String   @default("BOOK") // BOOK or OTHER
+  title             String
+  photoUrl          String?
+  courseCode        String? // e.g. CSE471, optional
+  condition         String // LIKE_NEW, GOOD or FAIR
+
+  originalPrice     Float
+  suggestedPrice    Float
+  askingPrice       Float
+  currentPrice      Float
+  floorPrice        Float
+
+  weeklyDropPercent Float    @default(10)
+  nextPriceDropAt   DateTime?
+
+  status            String   @default("OPEN")
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  priceChanges      PriceChange[]
+
+  @@index([sellerId])
+  @@index([courseCode])
+  @@index([status])
+}
+
+model PriceChange {
+  id            Int         @id @default(autoincrement())
+  bookListingId Int
+  bookListing   BookListing @relation(fields: [bookListingId], references: [id], onDelete: Cascade)
+  oldPrice      Float
+  newPrice      Float
+  changedAt     DateTime    @default(now())
+
+  @@index([bookListingId])
+}
+
+// ---------- Feature: Live Stall Sales & Leaderboard ----------
+model FairStall {
+  id        Int         @id @default(autoincrement())
+  fairName  String      @default("Campus Club Fair")
+  clubName  String
+  stallCode String      @unique
+  repId     Int
+  rep       User        @relation("ClubRepStalls", fields: [repId], references: [id], onDelete: Cascade)
+  status    String      @default("ACTIVE")
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+  sales     StallSale[]
+
+  @@index([repId])
+}
+
+model StallSale {
+  id          Int       @id @default(autoincrement())
+  stallId     Int
+  stall       FairStall @relation(fields: [stallId], references: [id], onDelete: Cascade)
+  itemName    String
+  quantity    Int       @default(1)
+  unitPrice   Float
+  totalAmount Float
+  recordedBy  Int
+  recordedAt  DateTime  @default(now())
+
+  @@index([stallId])
+}
+
+// ---------- Feature: Reports, Dispute Handling & Auto-Blocking ----------
+model DisputeReport {
+  id              Int       @id @default(autoincrement())
+  orderRef        String
+  orderType       String    @default("FOOD")
+  orderAmount     Float
+  pickupAt        DateTime
+  reporterId      Int
+  reporter        User      @relation("ReporterReports", fields: [reporterId], references: [id], onDelete: Cascade)
+  sellerId        Int
+  seller          User      @relation("SellerReports", fields: [sellerId], references: [id], onDelete: Cascade)
+  reason          String
+  description     String
+  photoUrl        String?
+  sellerReply     String?
+  sellerRepliedAt DateTime?
+  status          String    @default("OPEN")
+  adminNote       String?
+  resolvedAt      DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([reporterId])
+  @@index([sellerId])
+  @@index([status])
+}
+
+model NoShowLog {
+  id         Int      @id @default(autoincrement())
+  studentId  Int
+  orderRef   String
+  recordedBy Int
+  recordedAt DateTime @default(now())
+
+  @@index([studentId])
+}
+
+model NotificationLog {
+  id      Int      @id @default(autoincrement())
+  userId  Int
+  emailTo String
+  subject String
+  body    String
+  sentAt  DateTime @default(now())
+
+  @@index([userId])
+}
+
+// One row per food pre-order. It carries the numbers the later seller
+// dashboard and rating features need, so nothing has to be recalculated.
+model FoodOrder {
+  id            Int         @id @default(autoincrement())
+  studentId     Int
+  student       User        @relation("StudentOrders", fields: [studentId], references: [id], onDelete: Cascade)
+  sellerId      Int
+  seller        User        @relation("SellerOrders", fields: [sellerId], references: [id], onDelete: Cascade)
+  foodListingId Int
+  foodListing   FoodListing @relation(fields: [foodListingId], references: [id], onDelete: Cascade)
+
+  // Copy of the listing name at order time, so editing the listing later
+  // does not rewrite history.
+  itemName      String
+  quantity      Int
+  unitPrice     Float
+  totalAmount   Float
+  platformFee   Float       @default(0)
+
+  // Shown to the student in My Orders and typed in by the seller at handover.
+  handoverCode  String      @unique
+  // PLACED, COMPLETED, NO_SHOW or CANCELLED.
+  status        String      @default("PLACED")
+
+  pickupStart   DateTime
+  pickupEnd     DateTime
+  placedAt      DateTime    @default(now())
+  completedAt   DateTime?
+  noShowAt      DateTime?
+
+  @@index([studentId])
+  @@index([sellerId, pickupStart])
+  @@index([status])
+}
+
+// =====================================================================
+// MY FEATURES (appended at the very end so nobody else's models change)
+//   1. Course-linked items  -> PriceChangeNotice
+//   2. Group & bulk orders  -> BulkOrderSetting, BulkDiscountTier,
+//                              GroupOrder, GroupOrderMember
+//   3. Stall menu & pre-order -> StallItem, StallPreorder, StallPreorderLine
+//   4. Pickup verification  -> uses FoodOrder + GroupOrder (no new table)
+//
+// NOTE: these models only point at users, listings and stalls with plain
+// number columns (sellerId, stallId, ...). We did NOT add Prisma "relations"
+// to User / FoodListing / FairStall, because that would force changes inside
+// those models, which belong to other people. The code checks the links itself.
+// Code lives in: campusbazaar/features/
+// =====================================================================
+
+// ---------- Feature 1: Course-linked items ----------
+// Remembers which price changes the seller was already told about,
+// so the same change never produces two notifications.
+model PriceChangeNotice {
+  id            Int      @id @default(autoincrement())
+  priceChangeId Int      @unique
+  sellerId      Int
+  notifiedAt    DateTime @default(now())
+
+  @@index([sellerId])
+}
+
+// ---------- Feature 2: Group and bulk orders ----------
+// One row (id = 1): the smallest bulk order the admin allows.
+model BulkOrderSetting {
+  id        Int      @id @default(1)
+  minMeals  Int      @default(20)
+  updatedAt DateTime @updatedAt
+}
+
+// Admin-set discount tiers, e.g. 20+ meals = 5%, 50+ meals = 10%.
+model BulkDiscountTier {
+  id              Int   @id @default(autoincrement())
+  minQuantity     Int   @unique
+  discountPercent Float
+}
+
+// One bulk order from one group to one seller.
+// Price, discount and fee are copied in when the order is placed, so later
+// admin changes never alter an existing order.
+model GroupOrder {
+  id            Int      @id @default(autoincrement())
+  groupName     String
+  // HALL, CLUB or STUDY_GROUP
+  groupType     String   @default("STUDY_GROUP")
+  organizerId   Int
+  sellerId      Int
+  foodListingId Int
+
+  itemName      String
+  quantity      Int
+  unitPrice     Float
+  subtotal      Float
+  discountPercent Float  @default(0)
+  discountAmount  Float  @default(0)
+  totalAmount   Float
+  platformFee   Float    @default(0)
+
+  pickupPoint        String @default("Campus")
+  consumeWithinHours Int?
+  pickupStart   DateTime
+  pickupEnd     DateTime
+
+  // Created only when the seller accepts. One code for the whole group.
+  handoverCode  String?  @unique
+  // PENDING, CONFIRMED, DECLINED, COMPLETED, NO_SHOW or CANCELLED
+  status        String   @default("PENDING")
+  declineReason String?
+  note          String?
+
+  createdAt     DateTime @default(now())
+  respondedAt   DateTime?
+  completedAt   DateTime?
+  noShowAt      DateTime?
+
+  members       GroupOrderMember[]
+
+  @@index([sellerId, pickupStart])
+  @@index([organizerId])
+  @@index([status])
+}
+
+// Everybody in the group (the organizer is added as a member too).
+model GroupOrderMember {
+  id           Int        @id @default(autoincrement())
+  groupOrderId Int
+  groupOrder   GroupOrder @relation(fields: [groupOrderId], references: [id], onDelete: Cascade)
+  userId       Int
+  addedAt      DateTime   @default(now())
+
+  @@unique([groupOrderId, userId])
+  @@index([userId])
+}
+
+// ---------- Feature 3: Stall menu and pre-order ----------
+model StallItem {
+  id                Int       @id @default(autoincrement())
+  stallId           Int
+  name              String
+  price             Float
+  quantityAvailable Int
+  // "Removing" an item only switches this off, so old pre-orders keep working.
+  isActive          Boolean   @default(true)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  lines             StallPreorderLine[]
+
+  @@index([stallId])
+}
+
+// One reservation by one student. It can hold several items.
+model StallPreorder {
+  id          Int       @id @default(autoincrement())
+  stallId     Int
+  studentId   Int
+  // The 6-digit code the student shows at the stall.
+  pickupCode  String    @unique
+  totalAmount Float
+  // RESERVED, COLLECTED or CANCELLED
+  status      String    @default("RESERVED")
+  createdAt   DateTime  @default(now())
+  collectedAt DateTime?
+  collectedBy Int?
+  cancelledAt DateTime?
+
+  lines       StallPreorderLine[]
+
+  @@index([stallId, status])
+  @@index([studentId])
+}
+
+// One item inside a reservation (name and price are copied at reserve time).
+model StallPreorderLine {
+  id          Int           @id @default(autoincrement())
+  preorderId  Int
+  preorder    StallPreorder @relation(fields: [preorderId], references: [id], onDelete: Cascade)
+  stallItemId Int
+  stallItem   StallItem     @relation(fields: [stallItemId], references: [id], onDelete: Restrict)
+  itemName    String
+  quantity    Int
+  unitPrice   Float
+  lineTotal   Float
+
+  @@index([preorderId])
+  @@index([stallItemId])
+}

@@ -6,6 +6,8 @@ const activeList = document.getElementById("active-list");
 const historyList = document.getElementById("history-list");
 const emptyActive = document.getElementById("empty-active");
 const emptyHistory = document.getElementById("empty-history");
+const ordersList = document.getElementById("orders-list");
+const emptyOrders = document.getElementById("empty-orders");
 const formTitle = document.getElementById("form-title");
 const submitButton = document.getElementById("submit-btn");
 const cancelButton = document.getElementById("cancel-edit");
@@ -15,7 +17,10 @@ const fields = {
   photoUrl: form.elements.namedItem("photoUrl"),
   price: form.elements.namedItem("price"),
   quantityCap: form.elements.namedItem("quantityCap"),
-  allergens: form.elements.namedItem("allergens"),
+  category: form.elements.namedItem("category"),
+  pickupPoint: form.elements.namedItem("pickupPoint"),
+  maxPerOrder: form.elements.namedItem("maxPerOrder"),
+  consumeWithinHours: form.elements.namedItem("consumeWithinHours"),
   isHalal: form.elements.namedItem("isHalal"),
   isVeg: form.elements.namedItem("isVeg"),
   orderCutoff: form.elements.namedItem("orderCutoff"),
@@ -23,10 +28,35 @@ const fields = {
   pickupEnd: form.elements.namedItem("pickupEnd"),
 };
 
+const allergenBoxes = form.querySelectorAll('input[name="allergens"]');
+
 let foods = [];
+let orders = [];
 let editingId = null;
+let defaultMaxPerOrder = 5;
 
 // ---------- Helpers ----------
+
+function selectedAllergens() {
+  return Array.from(allergenBoxes)
+    .filter((box) => box.checked)
+    .map((box) => box.value);
+}
+
+function checkAllergens(list) {
+  const saved = Array.isArray(list) ? list : [];
+  allergenBoxes.forEach((box) => {
+    box.checked = saved.includes(box.value);
+  });
+}
+
+function categoryLabel(category) {
+  if (category === "MAIN") return "Main dish";
+  if (category === "SNACK") return "Snack";
+  if (category === "DESSERT") return "Dessert";
+  if (category === "DRINK") return "Drink";
+  return "Other";
+}
 
 function showMessage(text, type = "error") {
   message.textContent = text;
@@ -103,6 +133,10 @@ function resetForm() {
   form.reset();
   editingId = null;
   setDefaultTimes();
+  checkAllergens([]);
+  fields.pickupPoint.value = "Campus";
+  fields.category.value = "MAIN";
+  fields.maxPerOrder.value = defaultMaxPerOrder;
   formTitle.textContent = "Create a food listing";
   submitButton.textContent = "Create listing";
   cancelButton.classList.add("hidden");
@@ -117,7 +151,11 @@ function startEdit(id) {
   fields.photoUrl.value = food.photoUrl || "";
   fields.price.value = food.price;
   fields.quantityCap.value = food.quantityCap;
-  fields.allergens.value = food.allergens || "";
+  fields.category.value = food.category || "OTHER";
+  fields.pickupPoint.value = food.pickupPoint || "Campus";
+  fields.maxPerOrder.value = food.maxPerOrder || defaultMaxPerOrder;
+  fields.consumeWithinHours.value = food.consumeWithinHours || "";
+  checkAllergens(food.allergens);
   fields.isHalal.checked = food.isHalal;
   fields.isVeg.checked = food.isVeg;
   fields.orderCutoff.value = toLocalInput(new Date(food.orderCutoff));
@@ -140,12 +178,17 @@ form.addEventListener("submit", async (event) => {
     photoUrl: fields.photoUrl.value.trim(),
     price: Number(fields.price.value),
     quantityCap: Number(fields.quantityCap.value),
-    allergens: fields.allergens.value.trim(),
+    category: fields.category.value,
+    pickupPoint: fields.pickupPoint.value.trim(),
+    maxPerOrder: Number(fields.maxPerOrder.value),
+    consumeWithinHours: fields.consumeWithinHours.value.trim(),
+    allergens: selectedAllergens(),
     isHalal: fields.isHalal.checked,
     isVeg: fields.isVeg.checked,
-    orderCutoff: fields.orderCutoff.value,
-    pickupStart: fields.pickupStart.value,
-    pickupEnd: fields.pickupEnd.value,
+    // datetime-local inputs have no timezone; send real timestamps instead.
+    orderCutoff: new Date(fields.orderCutoff.value).toISOString(),
+    pickupStart: new Date(fields.pickupStart.value).toISOString(),
+    pickupEnd: new Date(fields.pickupEnd.value).toISOString(),
   };
 
   const wasEditing = editingId !== null;
@@ -204,12 +247,15 @@ function cardHtml(food, showActions) {
     : "";
 
   const tags = [
+    '<span class="tag">' + categoryLabel(food.category) + "</span>",
     food.isHalal ? '<span class="tag">Halal</span>' : "",
     food.isVeg ? '<span class="tag">Veg</span>' : "",
   ].join("");
 
-  const allergens = food.allergens
-    ? '<p class="muted">Allergens: ' + escapeHtml(food.allergens) + "</p>"
+  const allergens = (food.allergens || []).length
+    ? '<p class="muted">Allergens: ' +
+      escapeHtml(food.allergens.join(", ")) +
+      "</p>"
     : "";
 
   const actions = showActions
@@ -247,6 +293,18 @@ function cardHtml(food, showActions) {
     " left</p>" +
     (tags ? '<p class="tags">' + tags + "</p>" : "") +
     allergens +
+    (food.consumeWithinHours
+      ? '<p class="muted">Consume within ' +
+        food.consumeWithinHours +
+        " hour" +
+        (food.consumeWithinHours === 1 ? "" : "s") +
+        "</p>"
+      : "") +
+    '<p class="muted">Pickup point: ' +
+    escapeHtml(food.pickupPoint || "Campus") +
+    " · max " +
+    (food.maxPerOrder || 1) +
+    " per order</p>" +
     '<p class="muted">Orders close: ' +
     formatTime(food.orderCutoff) +
     "</p>" +
@@ -298,6 +356,162 @@ async function closeListing(id) {
   }
 }
 
+// ---------- Orders ----------
+
+function orderStatusLabel(status) {
+  if (status === "COMPLETED") return "Completed";
+  if (status === "NO_SHOW") return "No-show";
+  if (status === "CANCELLED") return "Cancelled";
+  return "Waiting";
+}
+
+function orderCardHtml(order) {
+  const waiting = order.status === "PLACED";
+  const pickupEnded = new Date(order.pickupEnd) <= new Date();
+
+  const actions = waiting
+    ? '<div class="card-actions">' +
+      '<input class="qty-input" type="text" inputmode="numeric" maxlength="6" placeholder="6-digit code" data-code="' +
+      order.id +
+      '" />' +
+      '<button type="button" class="small" data-action="verify" data-id="' +
+      order.id +
+      '">Verify</button>' +
+      "</div>" +
+      (pickupEnded
+        ? '<div class="card-actions">' +
+          '<button type="button" class="secondary small" data-action="no-show" data-id="' +
+          order.id +
+          '">Mark no-show</button>' +
+          "</div>"
+        : "")
+    : "";
+
+  const badgeClass =
+    order.status === "PLACED" || order.status === "COMPLETED"
+      ? "badge-open"
+      : "badge-closed";
+
+  return (
+    '<article class="food-card">' +
+    '<div class="food-body">' +
+    '<div class="food-head">' +
+    "<h3>" +
+    escapeHtml(order.itemName) +
+    "</h3>" +
+    '<span class="badge ' +
+    badgeClass +
+    '">' +
+    orderStatusLabel(order.status) +
+    "</span>" +
+    "</div>" +
+    '<p class="food-price">' +
+    formatPrice(order.totalAmount) +
+    " BDT</p>" +
+    '<p class="muted">' +
+    order.quantity +
+    " × " +
+    formatPrice(order.unitPrice) +
+    " BDT</p>" +
+    '<p class="muted">Student: ' +
+    escapeHtml(order.student ? order.student.name : "Unknown") +
+    "</p>" +
+    '<p class="muted">' +
+    escapeHtml(order.student ? order.student.email : "") +
+    "</p>" +
+    '<p class="muted">Pickup: ' +
+    formatTime(order.pickupStart) +
+    " – " +
+    formatTime(order.pickupEnd) +
+    "</p>" +
+    actions +
+    "</div>" +
+    "</article>"
+  );
+}
+
+function renderOrders() {
+  const active = orders.filter((order) => order.status === "PLACED");
+  const past = orders
+    .filter((order) => order.status !== "PLACED")
+    .slice(-10)
+    .reverse();
+  const visible = active.concat(past);
+
+  ordersList.innerHTML = visible.map(orderCardHtml).join("");
+  emptyOrders.classList.toggle("hidden", visible.length > 0);
+}
+
+async function loadOrders() {
+  const data = await api("/api/seller/orders");
+  orders = data.orders;
+  renderOrders();
+}
+
+ordersList.addEventListener("click", async (event) => {
+  const button = event.target.closest("button[data-action]");
+  if (!button) return;
+
+  const id = Number(button.dataset.id);
+
+  if (button.dataset.action === "verify") {
+    const input = ordersList.querySelector('input[data-code="' + id + '"]');
+    const code = input ? input.value.trim() : "";
+
+    if (!/^\d{6}$/.test(code)) {
+      showMessage("Enter the 6-digit handover code.");
+      return;
+    }
+
+    hideMessage();
+    button.disabled = true;
+
+    try {
+      await api("/api/seller/orders/" + id + "/verify", {
+        method: "PATCH",
+        body: JSON.stringify({ code }),
+      });
+      showMessage("Order completed.", "success");
+      await loadOrders();
+    } catch (error) {
+      if (error.status === 401) {
+        location.href = "/login";
+        return;
+      }
+      showMessage(error.message);
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  if (button.dataset.action === "no-show") {
+    if (
+      !confirm(
+        "Mark this order as a no-show? The student's missed pickup count goes up."
+      )
+    ) {
+      return;
+    }
+
+    hideMessage();
+    button.disabled = true;
+
+    try {
+      await api("/api/seller/orders/" + id + "/no-show", { method: "PATCH" });
+      showMessage("Order marked as a no-show.", "success");
+      await loadOrders();
+    } catch (error) {
+      if (error.status === 401) {
+        location.href = "/login";
+        return;
+      }
+      showMessage(error.message);
+    } finally {
+      button.disabled = false;
+    }
+  }
+});
+
 // One click handler for both lists.
 function handleListClick(event) {
   const button = event.target.closest("button[data-action]");
@@ -314,9 +528,11 @@ function handleListClick(event) {
 activeList.addEventListener("click", handleListClick);
 historyList.addEventListener("click", handleListClick);
 
-// Refresh once a minute so listings close on time without a page reload.
+// Refresh once a minute so listings close on time and new orders appear
+// without a page reload.
 setInterval(() => {
   loadFoods().catch(() => {});
+  loadOrders().catch(() => {});
 }, 60 * 1000);
 
 // ---------- Log out ----------
@@ -342,6 +558,12 @@ async function applyPriceLimits() {
       " and " +
       data.settings.maxFoodPrice +
       " BDT";
+
+    // New listings start with the admin's default per-order limit.
+    defaultMaxPerOrder = data.settings.defaultMaxPerOrder || 5;
+    if (!editingId) {
+      fields.maxPerOrder.value = defaultMaxPerOrder;
+    }
   } catch (error) {
     // The server still checks the price, so this is safe to ignore.
   }
@@ -370,6 +592,7 @@ async function applyPriceLimits() {
     resetForm();
     await applyPriceLimits();
     await loadFoods();
+    await loadOrders();
   } catch (error) {
     if (error.status === 401) {
       location.href = "/login";

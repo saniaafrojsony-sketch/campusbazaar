@@ -2,6 +2,7 @@ require("dotenv").config();
 
 const express = require("express");
 const path = require("path");
+const crypto = require("crypto");
 const session = require("express-session");
 const bcrypt = require("bcryptjs");
 const prisma = require("./db");
@@ -17,7 +18,23 @@ const DEFAULT_SETTINGS = {
   likeNewFactor: 0.75,
   goodFactor: 0.6,
   fairFactor: 0.4,
+  defaultMaxPerOrder: 5,
 };
+
+const FOOD_CATEGORIES = ["MAIN", "SNACK", "DESSERT", "DRINK", "OTHER"];
+
+// One fixed list for both sellers and students, so the allergen warning can
+// compare exact names instead of guessing at free text.
+const ALLERGENS = [
+  "nuts",
+  "dairy",
+  "gluten",
+  "egg",
+  "soy",
+  "shellfish",
+  "fish",
+  "sesame",
+];
 
 // ---------- Middleware ----------
 
@@ -37,6 +54,11 @@ app.use(
   })
 );
 
+// ---------- My features: course items, group orders, stall pre-orders, pickup ----------
+require("./features")(app);
+
+// ---------- Health check ----------
+
 app.use(express.static(path.join(__dirname, "public")));
 
 // ---------- Small helpers ----------
@@ -52,7 +74,15 @@ function publicUser(user) {
     name: user.name,
     email: user.email,
     role: user.role,
+    allergens: user.allergens || [],
   };
+}
+
+function requireLogin(req, res, next) {
+  if (!req.session.user) {
+    return res.status(401).json({ error: "Please log in first." });
+  }
+  next();
 }
 
 function requireSeller(req, res, next) {
@@ -92,6 +122,7 @@ function publicSettings(settings) {
     likeNewFactor: settings.likeNewFactor,
     goodFactor: settings.goodFactor,
     fairFactor: settings.fairFactor,
+    defaultMaxPerOrder: settings.defaultMaxPerOrder ?? 5,
   };
 }
 
@@ -277,14 +308,31 @@ function toBool(value) {
   return value === true || value === "true" || value === "on" || value === 1;
 }
 
+// Keep only known allergen names, without duplicates.
+function readAllergenList(value) {
+  const raw = Array.isArray(value) ? value : String(value || "").split(",");
+  const cleaned = raw
+    .map((item) => String(item).trim().toLowerCase())
+    .filter((item) => ALLERGENS.includes(item));
+  return [...new Set(cleaned)];
+}
+
 // Read and check the listing form. Returns { data } or { error }.
 function readFoodInput(body, settings) {
   const name = String(body.name || "").trim();
   const photoUrl = String(body.photoUrl || "").trim();
-  const allergens = String(body.allergens || "").trim();
+  const allergens = readAllergenList(body.allergens);
+  const category = String(body.category || "OTHER").trim().toUpperCase();
+  const pickupPoint = String(body.pickupPoint || "").trim();
 
   const price = Number(body.price);
   const quantityCap = Number(body.quantityCap);
+  const maxPerOrder = Number(body.maxPerOrder);
+  const hasConsumeWithin =
+    body.consumeWithinHours !== "" && body.consumeWithinHours != null;
+  const consumeWithinHours = hasConsumeWithin
+    ? Number(body.consumeWithinHours)
+    : null;
 
   const orderCutoff = new Date(body.orderCutoff);
   const pickupStart = new Date(body.pickupStart);
@@ -308,12 +356,37 @@ function readFoodInput(body, settings) {
     return { error: "Quantity cap must be a whole number between 1 and 500." };
   }
 
-  if (photoUrl && !/^https?:\/\//i.test(photoUrl) && !photoUrl.startsWith("/")) {
-    return { error: "Photo URL must start with http:// or https://." };
+  if (!FOOD_CATEGORIES.includes(category)) {
+    return { error: "Please choose a valid food category." };
   }
 
-  if (allergens.length > 200) {
-    return { error: "Allergens list is too long (max 200 characters)." };
+  if (pickupPoint.length < 2 || pickupPoint.length > 60) {
+    return { error: "Pickup point must be 2 to 60 characters." };
+  }
+
+  if (!Number.isInteger(maxPerOrder) || maxPerOrder < 1 || maxPerOrder > 50) {
+    return {
+      error: "Per-order limit must be a whole number between 1 and 50.",
+    };
+  }
+
+  if (maxPerOrder > quantityCap) {
+    return {
+      error: "Per-order limit cannot be more than the quantity cap.",
+    };
+  }
+
+  if (
+    consumeWithinHours !== null &&
+    (!Number.isInteger(consumeWithinHours) ||
+      consumeWithinHours < 1 ||
+      consumeWithinHours > 168)
+  ) {
+    return { error: "Consume within must be a whole number of hours (1 to 168)." };
+  }
+
+  if (photoUrl && !/^https?:\/\//i.test(photoUrl) && !photoUrl.startsWith("/")) {
+    return { error: "Photo URL must start with http:// or https://." };
   }
 
   if (
@@ -342,7 +415,11 @@ function readFoodInput(body, settings) {
       photoUrl: photoUrl || null,
       price,
       quantityCap,
-      allergens: allergens || null,
+      category,
+      pickupPoint,
+      maxPerOrder,
+      consumeWithinHours,
+      allergens,
       isHalal: toBool(body.isHalal),
       isVeg: toBool(body.isVeg),
       orderCutoff,
@@ -438,8 +515,28 @@ app.get("/books", (_req, res) => {
   res.sendFile(path.join(__dirname, "public", "books.html"));
 });
 
+app.get("/food", (_req, res) => {
+  res.sendFile(path.join(__dirname, "public", "food.html"));
+});
+
+app.get("/profile", (_req, res) => {
+  res.sendFile(path.join(__dirname, "public", "profile.html"));
+});
+
+app.get("/my-orders", (_req, res) => {
+  res.sendFile(path.join(__dirname, "public", "my-orders.html"));
+});
+
 app.get("/admin/settings", (_req, res) => {
   res.sendFile(path.join(__dirname, "public", "admin-settings.html"));
+});
+
+app.get("/fairs/leaderboard", (_req, res) => {
+  res.sendFile(path.join(__dirname, "public", "stall-leaderboard.html"));
+});
+
+app.get("/disputes", (_req, res) => {
+  res.sendFile(path.join(__dirname, "public", "disputes-autoblock.html"));
 });
 
 // ---------- Auth API ----------
@@ -518,6 +615,24 @@ app.post("/api/login", async (req, res) => {
 // Tell the browser who is logged in. Returns null when nobody is.
 app.get("/api/me", (req, res) => {
   res.json({ user: req.session.user || null });
+});
+
+// Save the logged-in student's allergen list (used for order warnings).
+app.patch("/api/me", requireLogin, async (req, res) => {
+  try {
+    const allergens = readAllergenList(req.body.allergens);
+
+    const user = await prisma.user.update({
+      where: { id: req.session.user.id },
+      data: { allergens },
+    });
+
+    req.session.user = publicUser(user);
+    res.json({ user: publicUser(user) });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Could not save your allergens." });
+  }
 });
 
 // End the session.
@@ -633,6 +748,446 @@ app.patch("/api/seller/foods/:id/close", requireSeller, async (req, res) => {
   }
 });
 
+// Public food search. Anyone can browse; no login needed.
+app.get("/api/foods", async (req, res) => {
+  try {
+    const q = String(req.query.q || "").trim();
+    const category = String(req.query.category || "").toUpperCase();
+    const pickupPoint = String(req.query.pickupPoint || "").trim();
+    const allergen = String(req.query.allergen || "").trim().toLowerCase();
+    const minPrice = req.query.minPrice ? Number(req.query.minPrice) : null;
+    const maxPrice = req.query.maxPrice ? Number(req.query.maxPrice) : null;
+    const halalOnly = req.query.halal === "true";
+    const vegOnly = req.query.veg === "true";
+
+    const pickupFrom = req.query.pickupFrom
+      ? new Date(req.query.pickupFrom)
+      : null;
+    const pickupTo = req.query.pickupTo ? new Date(req.query.pickupTo) : null;
+
+    // Closed listings and listings past their cutoff are not shown.
+    const where = {
+      status: "OPEN",
+      orderCutoff: { gt: new Date() },
+    };
+
+    if (q) {
+      where.name = { contains: q, mode: "insensitive" };
+    }
+
+    if (FOOD_CATEGORIES.includes(category)) {
+      where.category = category;
+    }
+
+    if (pickupPoint) {
+      where.pickupPoint = { contains: pickupPoint, mode: "insensitive" };
+    }
+
+    if (Number.isFinite(minPrice) || Number.isFinite(maxPrice)) {
+      where.price = {};
+      if (Number.isFinite(minPrice)) where.price.gte = minPrice;
+      if (Number.isFinite(maxPrice)) where.price.lte = maxPrice;
+    }
+
+    if (halalOnly) where.isHalal = true;
+    if (vegOnly) where.isVeg = true;
+
+    // Leave out anything that contains the allergen the student picked.
+    if (ALLERGENS.includes(allergen)) {
+      where.NOT = { allergens: { has: allergen } };
+    }
+
+    // Keep listings whose pickup window overlaps the requested time range.
+    if (pickupFrom && !Number.isNaN(pickupFrom.getTime())) {
+      where.pickupEnd = { gte: pickupFrom };
+    }
+    if (pickupTo && !Number.isNaN(pickupTo.getTime())) {
+      where.pickupStart = { lte: pickupTo };
+    }
+
+    const foods = await prisma.foodListing.findMany({
+      where,
+      orderBy: { pickupStart: "asc" },
+      include: { seller: { select: { id: true, name: true } } },
+    });
+
+    // Sold-out listings stay visible so students can see them marked Sold Out.
+    res.json({ foods: foods.map(withStatus) });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Could not load the food listings." });
+  }
+});
+
+// ---------- Food order API ----------
+
+// Six random digits for the handover code.
+function makeHandoverCode() {
+  return String(crypto.randomInt(100000, 1000000));
+}
+
+// The shape of an order that is safe to send to the browser.
+function publicOrder(order) {
+  return {
+    id: order.id,
+    itemName: order.itemName,
+    quantity: order.quantity,
+    unitPrice: order.unitPrice,
+    totalAmount: order.totalAmount,
+    platformFee: order.platformFee,
+    handoverCode: order.handoverCode,
+    status: order.status,
+    pickupStart: order.pickupStart,
+    pickupEnd: order.pickupEnd,
+    placedAt: order.placedAt,
+    completedAt: order.completedAt,
+    noShowAt: order.noShowAt,
+    student: order.student
+      ? {
+          id: order.student.id,
+          name: order.student.name,
+          email: order.student.email,
+        }
+      : undefined,
+    seller: order.seller
+      ? { id: order.seller.id, name: order.seller.name }
+      : undefined,
+    foodListing: order.foodListing
+      ? {
+          photoUrl: order.foodListing.photoUrl,
+          pickupPoint: order.foodListing.pickupPoint,
+        }
+      : undefined,
+  };
+}
+
+// Place a pre-order. The stock is taken in the same transaction, so two
+// students cannot buy the last portion at the same time.
+app.post("/api/orders", requireLogin, async (req, res) => {
+  try {
+    const foodListingId = Number(req.body.foodListingId);
+    const quantity = Number(req.body.quantity);
+
+    if (
+      !Number.isInteger(foodListingId) ||
+      !Number.isInteger(quantity) ||
+      quantity < 1
+    ) {
+      return res
+        .status(400)
+        .json({ error: "Choose an item and a whole quantity." });
+    }
+
+    const listing = await prisma.foodListing.findUnique({
+      where: { id: foodListingId },
+    });
+
+    if (!listing) {
+      return res
+        .status(404)
+        .json({ error: "That food listing no longer exists." });
+    }
+
+    if (listing.sellerId === req.session.user.id) {
+      return res.status(400).json({ error: "You cannot order your own food." });
+    }
+
+    if (listingStatus(listing) !== "OPEN") {
+      return res
+        .status(400)
+        .json({ error: "This listing is closed or sold out." });
+    }
+
+    if (quantity > listing.maxPerOrder) {
+      return res.status(400).json({
+        error: `You can order at most ${listing.maxPerOrder} per order.`,
+      });
+    }
+
+    // A student who missed pickups is blocked from ordering for a while.
+    const student = await prisma.user.findUnique({
+      where: { id: req.session.user.id },
+    });
+
+    if (student.blockedUntil && student.blockedUntil > new Date()) {
+      return res.status(403).json({
+        error:
+          "Your account is blocked from ordering until " +
+          new Date(student.blockedUntil).toLocaleString() +
+          ".",
+      });
+    }
+
+    const settings = await getSettings();
+    const totalAmount = roundMoney(quantity * listing.price);
+    const platformFee = roundMoney(
+      (totalAmount * (settings.platformFeePercent ?? 5)) / 100
+    );
+
+    // Retry only if the 6-digit code happens to be taken already.
+    for (let attempt = 0; attempt < 5; attempt++) {
+      try {
+        const order = await prisma.$transaction(async (tx) => {
+          const taken = await tx.foodListing.updateMany({
+            where: {
+              id: listing.id,
+              status: "OPEN",
+              quantityLeft: { gte: quantity },
+              orderCutoff: { gt: new Date() },
+            },
+            data: { quantityLeft: { decrement: quantity } },
+          });
+
+          if (taken.count === 0) {
+            return null;
+          }
+
+          return tx.foodOrder.create({
+            data: {
+              studentId: student.id,
+              sellerId: listing.sellerId,
+              foodListingId: listing.id,
+              itemName: listing.name,
+              quantity,
+              unitPrice: listing.price,
+              totalAmount,
+              platformFee,
+              handoverCode: makeHandoverCode(),
+              status: "PLACED",
+              pickupStart: listing.pickupStart,
+              pickupEnd: listing.pickupEnd,
+            },
+            include: { seller: { select: { id: true, name: true } } },
+          });
+        });
+
+        if (!order) {
+          return res.status(409).json({
+            error: "Sorry, not enough portions left. Try a smaller quantity.",
+          });
+        }
+
+        return res.status(201).json({ order: publicOrder(order) });
+      } catch (error) {
+        if (error.code === "P2002") continue;
+        throw error;
+      }
+    }
+
+    res
+      .status(500)
+      .json({ error: "Could not create the order. Please try again." });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Could not place the order." });
+  }
+});
+
+// The logged-in student's own orders, newest first.
+app.get("/api/my-orders", requireLogin, async (req, res) => {
+  try {
+    const orders = await prisma.foodOrder.findMany({
+      where: { studentId: req.session.user.id },
+      orderBy: { placedAt: "desc" },
+      include: {
+        seller: { select: { id: true, name: true } },
+        foodListing: { select: { photoUrl: true, pickupPoint: true } },
+      },
+    });
+
+    res.json({ orders: orders.map(publicOrder) });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Could not load your orders." });
+  }
+});
+
+// Cancel an order before the pickup window starts and put the stock back.
+app.patch("/api/orders/:id/cancel", requireLogin, async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const order = await prisma.foodOrder.findUnique({ where: { id } });
+
+    if (!order || order.studentId !== req.session.user.id) {
+      return res.status(404).json({ error: "Order not found." });
+    }
+
+    if (order.status !== "PLACED") {
+      return res
+        .status(400)
+        .json({ error: "Only orders that are still waiting can be cancelled." });
+    }
+
+    if (new Date(order.pickupStart) <= new Date()) {
+      return res.status(400).json({
+        error: "The pickup window has started, so this order cannot be cancelled.",
+      });
+    }
+
+    await prisma.$transaction([
+      prisma.foodOrder.update({ where: { id }, data: { status: "CANCELLED" } }),
+      prisma.foodListing.update({
+        where: { id: order.foodListingId },
+        data: { quantityLeft: { increment: order.quantity } },
+      }),
+    ]);
+
+    res.json({ ok: true });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Could not cancel the order." });
+  }
+});
+
+// Every order that belongs to the logged-in seller.
+app.get("/api/seller/orders", requireSeller, async (req, res) => {
+  try {
+    const orders = await prisma.foodOrder.findMany({
+      where: { sellerId: req.session.user.id },
+      orderBy: { pickupStart: "asc" },
+      include: {
+        student: { select: { id: true, name: true, email: true } },
+        foodListing: { select: { photoUrl: true, pickupPoint: true } },
+      },
+    });
+
+    res.json({ orders: orders.map(publicOrder) });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Could not load the orders." });
+  }
+});
+
+// The seller types the student's 6-digit code at handover.
+app.patch("/api/seller/orders/:id/verify", requireSeller, async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const code = String(req.body.code || "").trim();
+
+    const order = await prisma.foodOrder.findUnique({ where: { id } });
+
+    if (!order || order.sellerId !== req.session.user.id) {
+      return res.status(404).json({ error: "Order not found." });
+    }
+
+    if (order.status !== "PLACED") {
+      return res
+        .status(400)
+        .json({ error: "This order is already completed or closed." });
+    }
+
+    if (!/^\d{6}$/.test(code)) {
+      return res
+        .status(400)
+        .json({ error: "Enter the 6-digit handover code." });
+    }
+
+    if (code !== order.handoverCode) {
+      return res
+        .status(400)
+        .json({ error: "That code does not match this order." });
+    }
+
+    const completed = await prisma.foodOrder.update({
+      where: { id },
+      data: { status: "COMPLETED", completedAt: new Date() },
+    });
+
+    res.json({ order: publicOrder(completed) });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Could not complete the order." });
+  }
+});
+
+// The student never collected. Counts towards the buyer no-show block.
+app.patch(
+  "/api/seller/orders/:id/no-show",
+  requireSeller,
+  async (req, res) => {
+    try {
+      const id = Number(req.params.id);
+
+      const order = await prisma.foodOrder.findUnique({ where: { id } });
+
+      if (!order || order.sellerId !== req.session.user.id) {
+        return res.status(404).json({ error: "Order not found." });
+      }
+
+      if (order.status !== "PLACED") {
+        return res
+          .status(400)
+          .json({ error: "This order is already completed or closed." });
+      }
+
+      if (new Date(order.pickupEnd) > new Date()) {
+        return res.status(400).json({
+          error: "You can only mark a no-show after the pickup window ends.",
+        });
+      }
+
+      const settings = await getSettings();
+
+      const result = await prisma.$transaction(async (tx) => {
+        const student = await tx.user.findUnique({
+          where: { id: order.studentId },
+        });
+
+        const missedCount = (student.missedPickupCount || 0) + 1;
+        const limit = settings.buyerNoShowLimit ?? 3;
+        const blockDays = settings.buyerBlockDays ?? 7;
+
+        const blockedUntil =
+          missedCount >= limit
+            ? new Date(Date.now() + blockDays * 24 * 60 * 60 * 1000)
+            : student.blockedUntil;
+
+        const updated = await tx.foodOrder.update({
+          where: { id },
+          data: { status: "NO_SHOW", noShowAt: new Date() },
+        });
+
+        await tx.noShowLog.create({
+          data: {
+            studentId: student.id,
+            orderRef: `ORDER-${order.id}`,
+            recordedBy: order.sellerId,
+          },
+        });
+
+        await tx.user.update({
+          where: { id: student.id },
+          data: { missedPickupCount: missedCount, blockedUntil },
+        });
+
+        return { order: updated, student, missedCount, limit, blockedUntil };
+      });
+
+      // Same log table the dispute feature uses for its emails.
+      const reason =
+        result.missedCount >= result.limit
+          ? `Your account is blocked from ordering until ${new Date(
+              result.blockedUntil
+            ).toLocaleString()} after ${result.missedCount} missed pickups.`
+          : `You have missed ${result.missedCount} pickup(s).`;
+
+      await prisma.notificationLog.create({
+        data: {
+          userId: result.student.id,
+          emailTo: result.student.email,
+          subject: "CampusBazaar: pickup missed",
+          body: `Hello ${result.student.name},\n\nOrder ORDER-${order.id} was not collected during the pickup window.\n\n${reason}`,
+        },
+      });
+
+      res.json({ order: publicOrder(result.order) });
+    } catch (error) {
+      console.error(error);
+      res.status(500).json({ error: "Could not record the no-show." });
+    }
+  }
+);
+
 // ---------- Book listing API ----------
 
 // The seller's own books, with any weekly drops applied first.
@@ -736,6 +1291,8 @@ app.patch("/api/seller/books/:id", requireSeller, async (req, res) => {
     res.status(500).json({ error: "Could not update the book listing." });
   }
 });
+
+
 
 // Close a book listing early.
 app.patch("/api/seller/books/:id/close", requireSeller, async (req, res) => {
@@ -848,7 +1405,13 @@ app.patch("/api/admin/settings", requireAdmin, async (req, res) => {
   }
 });
 
-// ---------- Health check ----------
+// ---------- Feature: Live Stall Sales & Leaderboard (Faria) ----------
+app.use("/api/fairs", require("./routes/stall-leaderboard"));
+
+// ---------- Feature: Reports, Disputes & Auto-Blocking (Faria) ----------
+app.use("/api/disputes", require("./routes/disputes-autoblock"));
+
+
 
 app.get("/api/health", (_req, res) => {
   res.json({ status: "ok", service: "CampusBazaar" });

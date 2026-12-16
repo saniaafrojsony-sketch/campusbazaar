@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CampusBazaar – Food</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <strong class="brand">CampusBazaar</strong>
+      <span class="muted">Food</span>
+      <span class="spacer"></span>
+      <a href="/">Home</a>
+      <a href="/books">Books</a>
+      <a href="/profile">Profile</a>
+      <a href="/my-orders">My orders</a>
+      <a href="/portal">Portal</a>
+      <a href="/login">Log in</a>
+    </header>
+
+    <main class="dash">
+      <p id="message" class="message hidden"></p>
+
+      <section class="panel">
+        <h1>Today's food</h1>
+        <p class="muted">
+          Home-cooked food from student sellers. Filter by category, price,
+          halal or vegetarian, allergens, pickup point and pickup time.
+        </p>
+
+        <form id="filter-form" class="form-grid">
+          <label>
+            Search
+            <input name="q" type="search" placeholder="Biryani, noodles..." />
+          </label>
+
+          <label>
+            Category
+            <select name="category">
+              <option value="">Any category</option>
+              <option value="MAIN">Main dish</option>
+              <option value="SNACK">Snack</option>
+              <option value="DESSERT">Dessert</option>
+              <option value="DRINK">Drink</option>
+              <option value="OTHER">Other</option>
+            </select>
+          </label>
+
+          <label>
+            Minimum price (BDT)
+            <input name="minPrice" type="number" min="0" step="1" />
+          </label>
+
+          <label>
+            Maximum price (BDT)
+            <input name="maxPrice" type="number" min="0" step="1" />
+          </label>
+
+          <label>
+            Without allergen
+            <select name="allergen">
+              <option value="">Any allergen</option>
+              <option value="nuts">Nuts</option>
+              <option value="dairy">Dairy</option>
+              <option value="gluten">Gluten</option>
+              <option value="egg">Egg</option>
+              <option value="soy">Soy</option>
+              <option value="shellfish">Shellfish</option>
+              <option value="fish">Fish</option>
+              <option value="sesame">Sesame</option>
+            </select>
+          </label>
+
+          <label>
+            Pickup point
+            <input name="pickupPoint" type="text" placeholder="Canteen" />
+          </label>
+
+          <label>
+            Pickup after
+            <input name="pickupFrom" type="datetime-local" />
+          </label>
+
+          <label>
+            Pickup before
+            <input name="pickupTo" type="datetime-local" />
+          </label>
+
+          <div class="span-2 check-row">
+            <label class="inline">
+              <input name="halal" type="checkbox" />
+              Halal only
+            </label>
+            <label class="inline">
+              <input name="veg" type="checkbox" />
+              Vegetarian only
+            </label>
+            <label class="inline">
+              <input name="hideSoldOut" type="checkbox" checked />
+              Hide sold out
+            </label>
+          </div>
+
+          <div class="span-2 form-actions">
+            <button type="submit">Apply filters</button>
+            <button type="button" id="reset-btn" class="secondary">
+              Reset
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <section class="panel">
+        <h2>Available food</h2>
+        <p id="result-count" class="muted"></p>
+        <p id="empty" class="muted hidden">
+          No food matches your filters yet. Try a wider price range or another
+          pickup point.
+        </p>
+        <div id="food-list" class="listing-grid"></div>
+      </section>
+    </main>
+
+    <script src="/food.js"></script>
+  </body>
+</html>
