@@ -3,7 +3,7 @@ require("dotenv").config();
 const express = require("express");
 const path = require("path");
 const crypto = require("crypto");
-const session = require("express-session");
+const cookieSession = require("cookie-session");
 const bcrypt = require("bcryptjs");
 const prisma = require("./db");
 
@@ -41,17 +41,17 @@ const ALLERGENS = [
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
 
+app.set("trust proxy", 1);
+
 app.use(
-  session({
-    secret: process.env.SESSION_SECRET || "dev-secret",
-    resave: false,
-    saveUninitialized: false,
-    cookie: {
-      httpOnly: true,
-      sameSite: "lax",
-      maxAge: 1000 * 60 * 60 * 24 * 7, // one week
-    },
-  })
+  cookieSession({
+    name: "campusbazaar.sid",
+    keys: [process.env.SESSION_SECRET || "dev-secret"],
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    maxAge: 1000 * 60 * 60 * 24 * 7,
+  }),
 );
 
 app.use(express.static(path.join(__dirname, "public")));
@@ -59,7 +59,9 @@ app.use(express.static(path.join(__dirname, "public")));
 // ---------- Small helpers ----------
 
 function cleanEmail(value) {
-  return String(value || "").trim().toLowerCase();
+  return String(value || "")
+    .trim()
+    .toLowerCase();
 }
 
 // Never send the password hash to the browser.
@@ -146,7 +148,9 @@ function readBookInput(body, settings) {
   const title = String(body.title || "").trim();
   const photoUrl = String(body.photoUrl || "").trim();
   const itemType = String(body.itemType || "BOOK").toUpperCase();
-  const courseCode = String(body.courseCode || "").trim().toUpperCase();
+  const courseCode = String(body.courseCode || "")
+    .trim()
+    .toUpperCase();
   const condition = String(body.condition || "").toUpperCase();
 
   const originalPrice = Number(body.originalPrice);
@@ -195,7 +199,11 @@ function readBookInput(body, settings) {
     return { error: "Floor price must be between 1 and the asking price." };
   }
 
-  if (photoUrl && !/^https?:\/\//i.test(photoUrl) && !photoUrl.startsWith("/")) {
+  if (
+    photoUrl &&
+    !/^https?:\/\//i.test(photoUrl) &&
+    !photoUrl.startsWith("/")
+  ) {
     return { error: "Photo URL must start with http:// or https://." };
   }
 
@@ -234,7 +242,7 @@ async function applyWeeklyDrops(listing) {
   while (next <= now && price > listing.floorPrice) {
     const newPrice = Math.max(
       listing.floorPrice,
-      roundMoney(price * (1 - drop))
+      roundMoney(price * (1 - drop)),
     );
 
     if (newPrice >= price) {
@@ -260,7 +268,7 @@ async function applyWeeklyDrops(listing) {
     ...changes.map((change) =>
       prisma.priceChange.create({
         data: { bookListingId: listing.id, ...change },
-      })
+      }),
     ),
   ]);
 
@@ -317,7 +325,9 @@ function readFoodInput(body, settings) {
   const name = String(body.name || "").trim();
   const photoUrl = String(body.photoUrl || "").trim();
   const allergens = readAllergenList(body.allergens);
-  const category = String(body.category || "OTHER").trim().toUpperCase();
+  const category = String(body.category || "OTHER")
+    .trim()
+    .toUpperCase();
   const pickupPoint = String(body.pickupPoint || "").trim();
 
   const price = Number(body.price);
@@ -377,10 +387,16 @@ function readFoodInput(body, settings) {
       consumeWithinHours < 1 ||
       consumeWithinHours > 168)
   ) {
-    return { error: "Consume within must be a whole number of hours (1 to 168)." };
+    return {
+      error: "Consume within must be a whole number of hours (1 to 168).",
+    };
   }
 
-  if (photoUrl && !/^https?:\/\//i.test(photoUrl) && !photoUrl.startsWith("/")) {
+  if (
+    photoUrl &&
+    !/^https?:\/\//i.test(photoUrl) &&
+    !photoUrl.startsWith("/")
+  ) {
     return { error: "Photo URL must start with http:// or https://." };
   }
 
@@ -632,10 +648,9 @@ app.patch("/api/me", requireLogin, async (req, res) => {
 
 // End the session.
 app.post("/api/logout", (req, res) => {
-  req.session.destroy(() => {
-    res.clearCookie("connect.sid");
-    res.json({ ok: true });
-  });
+  // cookie-session deletes the cookie when the session is set to null.
+  req.session = null;
+  res.json({ ok: true });
 });
 
 // ---------- Seller food API ----------
@@ -749,7 +764,9 @@ app.get("/api/foods", async (req, res) => {
     const q = String(req.query.q || "").trim();
     const category = String(req.query.category || "").toUpperCase();
     const pickupPoint = String(req.query.pickupPoint || "").trim();
-    const allergen = String(req.query.allergen || "").trim().toLowerCase();
+    const allergen = String(req.query.allergen || "")
+      .trim()
+      .toLowerCase();
     const minPrice = req.query.minPrice ? Number(req.query.minPrice) : null;
     const maxPrice = req.query.maxPrice ? Number(req.query.maxPrice) : null;
     const halalOnly = req.query.halal === "true";
@@ -916,7 +933,7 @@ app.post("/api/orders", requireLogin, async (req, res) => {
     const settings = await getSettings();
     const totalAmount = roundMoney(quantity * listing.price);
     const platformFee = roundMoney(
-      (totalAmount * (settings.platformFeePercent ?? 5)) / 100
+      (totalAmount * (settings.platformFeePercent ?? 5)) / 100,
     );
 
     // Retry only if the 6-digit code happens to be taken already.
@@ -1008,14 +1025,15 @@ app.patch("/api/orders/:id/cancel", requireLogin, async (req, res) => {
     }
 
     if (order.status !== "PLACED") {
-      return res
-        .status(400)
-        .json({ error: "Only orders that are still waiting can be cancelled." });
+      return res.status(400).json({
+        error: "Only orders that are still waiting can be cancelled.",
+      });
     }
 
     if (new Date(order.pickupStart) <= new Date()) {
       return res.status(400).json({
-        error: "The pickup window has started, so this order cannot be cancelled.",
+        error:
+          "The pickup window has started, so this order cannot be cancelled.",
       });
     }
 
@@ -1096,92 +1114,88 @@ app.patch("/api/seller/orders/:id/verify", requireSeller, async (req, res) => {
 });
 
 // The student never collected. Counts towards the buyer no-show block.
-app.patch(
-  "/api/seller/orders/:id/no-show",
-  requireSeller,
-  async (req, res) => {
-    try {
-      const id = Number(req.params.id);
+app.patch("/api/seller/orders/:id/no-show", requireSeller, async (req, res) => {
+  try {
+    const id = Number(req.params.id);
 
-      const order = await prisma.foodOrder.findUnique({ where: { id } });
+    const order = await prisma.foodOrder.findUnique({ where: { id } });
 
-      if (!order || order.sellerId !== req.session.user.id) {
-        return res.status(404).json({ error: "Order not found." });
-      }
+    if (!order || order.sellerId !== req.session.user.id) {
+      return res.status(404).json({ error: "Order not found." });
+    }
 
-      if (order.status !== "PLACED") {
-        return res
-          .status(400)
-          .json({ error: "This order is already completed or closed." });
-      }
+    if (order.status !== "PLACED") {
+      return res
+        .status(400)
+        .json({ error: "This order is already completed or closed." });
+    }
 
-      if (new Date(order.pickupEnd) > new Date()) {
-        return res.status(400).json({
-          error: "You can only mark a no-show after the pickup window ends.",
-        });
-      }
+    if (new Date(order.pickupEnd) > new Date()) {
+      return res.status(400).json({
+        error: "You can only mark a no-show after the pickup window ends.",
+      });
+    }
 
-      const settings = await getSettings();
+    const settings = await getSettings();
 
-      const result = await prisma.$transaction(async (tx) => {
-        const student = await tx.user.findUnique({
-          where: { id: order.studentId },
-        });
-
-        const missedCount = (student.missedPickupCount || 0) + 1;
-        const limit = settings.buyerNoShowLimit ?? 3;
-        const blockDays = settings.buyerBlockDays ?? 7;
-
-        const blockedUntil =
-          missedCount >= limit
-            ? new Date(Date.now() + blockDays * 24 * 60 * 60 * 1000)
-            : student.blockedUntil;
-
-        const updated = await tx.foodOrder.update({
-          where: { id },
-          data: { status: "NO_SHOW", noShowAt: new Date() },
-        });
-
-        await tx.noShowLog.create({
-          data: {
-            studentId: student.id,
-            orderRef: `ORDER-${order.id}`,
-            recordedBy: order.sellerId,
-          },
-        });
-
-        await tx.user.update({
-          where: { id: student.id },
-          data: { missedPickupCount: missedCount, blockedUntil },
-        });
-
-        return { order: updated, student, missedCount, limit, blockedUntil };
+    const result = await prisma.$transaction(async (tx) => {
+      const student = await tx.user.findUnique({
+        where: { id: order.studentId },
       });
 
-      // Same log table the dispute feature uses for its emails.
-      const reason =
-        result.missedCount >= result.limit
-          ? `Your account is blocked from ordering until ${new Date(
-              result.blockedUntil
-            ).toLocaleString()} after ${result.missedCount} missed pickups.`
-          : `You have missed ${result.missedCount} pickup(s).`;
+      const missedCount = (student.missedPickupCount || 0) + 1;
+      const limit = settings.buyerNoShowLimit ?? 3;
+      const blockDays = settings.buyerBlockDays ?? 7;
 
-      await prisma.notificationLog.create({
+      const blockedUntil =
+        missedCount >= limit
+          ? new Date(Date.now() + blockDays * 24 * 60 * 60 * 1000)
+          : student.blockedUntil;
+
+      const updated = await tx.foodOrder.update({
+        where: { id },
+        data: { status: "NO_SHOW", noShowAt: new Date() },
+      });
+
+      await tx.noShowLog.create({
         data: {
-          userId: result.student.id,
-          emailTo: result.student.email,
-          subject: "CampusBazaar: pickup missed",
-          body: `Hello ${result.student.name},\n\nOrder ORDER-${order.id} was not collected during the pickup window.\n\n${reason}`,
+          studentId: student.id,
+          orderRef: `ORDER-${order.id}`,
+          recordedBy: order.sellerId,
         },
       });
 
-      res.json({ order: publicOrder(result.order) });
-    } catch (error) {
-      console.error(error);
-      res.status(500).json({ error: "Could not record the no-show." });
-    }
+      await tx.user.update({
+        where: { id: student.id },
+        data: { missedPickupCount: missedCount, blockedUntil },
+      });
+
+      return { order: updated, student, missedCount, limit, blockedUntil };
+    });
+
+    // Same log table the dispute feature uses for its emails.
+    const reason =
+      result.missedCount >= result.limit
+        ? `Your account is blocked from ordering until ${new Date(
+            result.blockedUntil,
+          ).toLocaleString()} after ${result.missedCount} missed pickups.`
+        : `You have missed ${result.missedCount} pickup(s).`;
+
+    await prisma.notificationLog.create({
+      data: {
+        userId: result.student.id,
+        emailTo: result.student.email,
+        subject: "CampusBazaar: pickup missed",
+        body: `Hello ${result.student.name},\n\nOrder ORDER-${order.id} was not collected during the pickup window.\n\n${reason}`,
+      },
+    });
+
+    res.json({ order: publicOrder(result.order) });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Could not record the no-show." });
   }
-);
+});
 
 // ---------- Book listing API ----------
 
@@ -1410,6 +1424,10 @@ app.get("/api/health", (_req, res) => {
   res.json({ status: "ok", service: "CampusBazaar" });
 });
 
-app.listen(PORT, () => {
-  console.log(`CampusBazaar running at http://localhost:${PORT}`);
-});
+if (require.main === module) {
+  app.listen(PORT, () => {
+    console.log(`CampusBazaar running at http://localhost:${PORT}`);
+  });
+}
+
+module.exports = app;
