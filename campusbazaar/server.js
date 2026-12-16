@@ -559,6 +559,14 @@ app.get("/wishlist", (_req, res) => {
   res.sendFile(path.join(__dirname, "public", "wishlist.html"));
 });
 
+app.get("/payments", (_req, res) => {
+  res.sendFile(path.join(__dirname, "public", "payments.html"));
+});
+
+app.get("/admin/payments", (_req, res) => {
+  res.sendFile(path.join(__dirname, "public", "admin-payments.html"));
+});
+
 // ---------- Auth API ----------
 
 // Create an account and log the user in.
@@ -1494,6 +1502,9 @@ app.use("/api/notifications", require("./routes/notifications"));
 
 // ---------- Feature: Search, Wishlist & Need Board (Ratul) ----------
 app.use("/api", require("./routes/search-wishlist"));
+
+// ---------- Feature: Payment Tracker & Ledger (Ratul) ----------
+app.use("/api", require("./routes/payment-tracker"));
 
 // ---------- Health check ----------
 

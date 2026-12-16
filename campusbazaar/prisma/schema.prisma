@@ -33,6 +33,8 @@ model User {
   wishlistItems     WishlistItem[]
   needRequests      NeedRequest[]
   needReplies       NeedReply[]
+  paymentsAsPayer   Payment[]       @relation("PaymentPayer")
+  paymentsAsEarner  Payment[]       @relation("PaymentEarner")
 }
 
 // One row (id = 1) holds the limits the admin controls.
@@ -313,4 +315,37 @@ model NeedReply {
   createdAt     DateTime    @default(now())
 
   @@index([needRequestId])
+}
+
+// ---------- Feature: Payment Tracker & Ledger (Ratul) ----------
+model Payment {
+  id                 Int       @id @default(autoincrement())
+  payerId            Int
+  payer              User      @relation("PaymentPayer", fields: [payerId], references: [id], onDelete: Cascade)
+  earnerId           Int
+  earner             User      @relation("PaymentEarner", fields: [earnerId], references: [id], onDelete: Cascade)
+  taskType           String
+  taskLabel          String
+  referenceId        Int?
+  amount             Float
+  platformFee        Float
+  netAmount          Float
+  feeRateSnapshot    Float
+  method             String    @default("BKASH")
+  bkashTrxId         String?
+  status             String    @default("PENDING")
+  payerConfirmed     Boolean   @default(false)
+  earnerConfirmed    Boolean   @default(false)
+  authorizerVerified Boolean   @default(false)
+  isImmutable        Boolean   @default(false)
+  adjustmentForId    Int?
+  adjustmentFor      Payment?  @relation("Adjustments", fields: [adjustmentForId], references: [id])
+  adjustments        Payment[] @relation("Adjustments")
+  notes              String?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@index([payerId])
+  @@index([earnerId])
+  @@index([status])
 }
