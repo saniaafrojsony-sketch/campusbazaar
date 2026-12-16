@@ -13,6 +13,8 @@
       <span class="spacer"></span>
       <a href="/">Home</a>
       <a href="/books">Books</a>
+      <a href="/faria/rentals">Book Rentals</a>
+      <a href="/faria/swaps">Book Swaps</a>
       <a href="/login">Log in</a>
     </header>
 
@@ -50,17 +52,132 @@
           <p>Search by course code, condition and price. No login needed.</p>
         </a>
 
+        <a class="portal-card" href="/faria/rentals">
+          <h3>Book rentals</h3>
+          <p>
+            Offer books for fixed-period rent with refundable deposits, due-date
+            reminders and automatic late-fee deductions.
+          </p>
+        </a>
+
+        <a class="portal-card" href="/faria/swaps">
+          <h3>Book swap chains</h3>
+          <p>
+            Post a book you have and want, find 2-way or 3-way swap cycles with
+            top-up suggestions, and confirm handover.
+          </p>
+        </a>
+
+        <a class="portal-card" href="/wishlist">
+          <h3>Wishlist &amp; Need Board</h3>
+          <p>
+            Save book alerts by course code or max price, and post wanted items
+            on the Campus Need Board.
+          </p>
+        </a>
+
+        <a class="portal-card" href="/food">
+          <h3>Browse food</h3>
+          <p>
+            Search today's food by category, price, halal/veg, allergen, pickup
+            point and pickup time. No login needed.
+          </p>
+        </a>
+
+        <a class="portal-card" href="/profile">
+          <h3>My profile</h3>
+          <p>
+            Save your allergens so CampusBazaar can warn you before you order.
+          </p>
+        </a>
+
+        <a class="portal-card" href="/my-orders">
+          <h3>My orders</h3>
+          <p>
+            See your pre-orders, their pickup window and the 6-digit handover
+            code to show the seller.
+          </p>
+        </a>
+
+        <a class="portal-card" href="/fairs/bookings">
+          <h3>Fair setup &amp; booking calendar</h3>
+          <p>
+            Admin creates fairs and approves club representatives. Approved
+            representatives book stalls from the calendar, with overlap and
+            per-club limit checks plus priority allocation.
+          </p>
+        </a>
+
+        <a class="portal-card" href="/notifications">
+          <h3>Notifications</h3>
+          <p>
+            View alerts for order confirmations, wishlist matches, book price
+            drops and payment updates.
+          </p>
+        </a>
+
+        <a class="portal-card" href="/payments">
+          <h3>Payments &amp; ledger</h3>
+          <p>
+            Track bKash escrow and cash task payments, confirm completion and
+            export CSV or PDF statements.
+          </p>
+        </a>
+
+        <a class="portal-card" href="/fairs/leaderboard">
+          <h3>Fair leaderboard</h3>
+          <p>
+            Register a club stall, record live sales and see each club's net
+            payout after the platform fee.
+          </p>
+        </a>
+
+        <a class="portal-card" href="/disputes">
+          <h3>Reports &amp; disputes</h3>
+          <p>
+            Report an order problem within 24 hours, reply as a seller, or
+            resolve reports and auto-blocks as admin.
+          </p>
+        </a>
+
+        <a class="portal-card admin-only hidden" href="/admin/dashboard">
+          <h3>Admin dashboard</h3>
+          <p>
+            Monitor total users, active listings, orders, open reports, fee
+            income and 6-month analytics.
+          </p>
+        </a>
+
+        <a class="portal-card admin-only hidden" href="/admin/payments">
+          <h3>Payments queue</h3>
+          <p>
+            Verify bKash payments into escrow, release net payouts and settle
+            disputed payment tasks.
+          </p>
+        </a>
+
         <a class="portal-card" href="/admin/settings">
           <h3>Admin settings</h3>
           <p>
-            Set food price limits, condition factors and the weekly price drop.
+ feature/admin-dashboard-ratul
+            Set food price limits, condition factors, platform fees, trust
+            weights and block thresholds.
+
+            Set food price limits, condition factors, weekly price drop, trust
+            score weights and the seller trust alert threshold.
+ main
           </p>
         </a>
       </section>
 
       <p class="muted">
-        Food browsing and ordering for students is the next feature.
+        Pre-ordering, the 6-digit handover code, seller verify, seller ratings
+        and trust scores, and fair stall booking are now live. Open your My
+        Orders page to rate a seller after an order is completed.
       </p>
     </main>
+
+    <script src="/bell.js"></script>
+    <script src="/portal.js"></script>
   </body>
 </html>

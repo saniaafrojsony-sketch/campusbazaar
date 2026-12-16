@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CampusBazaar – My orders</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <strong class="brand">CampusBazaar</strong>
+      <span class="muted">My orders</span>
+      <span class="spacer"></span>
+      <span id="who" class="muted"></span>
+      <a href="/food">Food</a>
+      <a href="/books">Books</a>
+      <a href="/profile">Profile</a>
+      <a href="/portal">Portal</a>
+      <button id="logout-btn" class="secondary small" type="button">
+        Log out
+      </button>
+    </header>
+
+    <main class="dash">
+      <p id="message" class="message hidden"></p>
+
+      <section id="not-logged-in" class="panel hidden">
+        <h2>You are not logged in</h2>
+        <p>Log in to see your food orders and handover codes.</p>
+        <a class="button" href="/login">Log in</a>
+      </section>
+
+      <div id="orders-body" class="hidden">
+        <section class="panel">
+          <h1>My food orders</h1>
+          <p class="muted">
+            Show the 6-digit code to the seller when you collect your food. Do
+            not share it before pickup.
+          </p>
+        </section>
+
+        <section class="panel">
+          <h2>Orders</h2>
+          <p id="empty" class="muted hidden">
+            You have not ordered any food yet.
+            <a href="/food">Browse today's food</a>.
+          </p>
+          <div id="orders-list" class="listing-grid"></div>
+        </section>
+      </div>
+    </main>
+
+    <script src="/bell.js"></script>
+    <script src="/my-orders.js"></script>
+  </body>
+</html>
