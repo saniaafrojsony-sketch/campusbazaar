@@ -2050,16 +2050,10 @@ app.use("/api/fairs", require("./routes/fair-bookings"));
 app.use("/api/disputes", require("./routes/disputes-autoblock"));
 
 // ---------- Mount Hook: Branch 1 (Book Rental & Return Tracking) ----------
-app.use("/api/faria/rentals", require("./routes/faria-rentals"));
-app.get("/faria/rentals", (_req, res) => {
-  res.sendFile(path.join(__dirname, "public", "faria-rentals.html"));
-});
+
 
 // ---------- Mount Hook: Branch 2 (Swap Requests & Chain Matching) ----------
-app.use("/api/faria/swaps", require("./routes/swaps"));
-app.get("/faria/swaps", (_req, res) => {
-  res.sendFile(path.join(__dirname, "public", "swaps.html"));
-});
+
 
 // ---------- Feature: Notifications (Ratul) ----------
 app.use("/api/notifications", require("./routes/notifications"));
