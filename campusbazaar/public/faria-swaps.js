@@ -7,12 +7,16 @@ let currentUser = null;
 let loadedCycles = [];
 
 function showMessage(text, type = "error") {
+  if (!message) return;
   message.textContent = text;
   message.className = "message" + (type === "success" ? " success" : "");
+  message.style.display = "block";
+  message.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
 async function api(url, options = {}) {
   const res = await fetch(url, {
+    credentials: "same-origin",
     headers: { "Content-Type": "application/json" },
     ...options,
   });
@@ -122,9 +126,14 @@ window.openReceipt = function (cycleId) {
 
 async function loadSwaps() {
   try {
-    const me = await api("/api/me");
-    currentUser = me.user;
-    const { posts, cycles } = await api("/api/faria/swaps");
+    try {
+      const me = await api("/api/me");
+      currentUser = me.user || null;
+    } catch {
+      currentUser = null;
+    }
+
+    const { posts = [], cycles = [] } = await api("/api/faria/swaps");
     loadedCycles = cycles;
 
     cyclesList.innerHTML = cycles.length
@@ -210,24 +219,37 @@ window.confirmSwap = async function (cycleId) {
   }
 };
 
+function getField(form, fd, key) {
+  const fromFd = fd.get(key);
+  if (fromFd !== null && String(fromFd).trim() !== "") return String(fromFd).trim();
+  const byId = form.querySelector(`#${key}`);
+  return byId ? String(byId.value || "").trim() : "";
+}
+
 swapForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   const fd = new FormData(swapForm);
+  const haveTitle = getField(swapForm, fd, "haveTitle");
+  const wantTitle = getField(swapForm, fd, "wantTitle");
+  const haveValue = Number(getField(swapForm, fd, "haveValue"));
+  const wantValueRaw = getField(swapForm, fd, "wantValue");
+  const wantValue = wantValueRaw ? Number(wantValueRaw) : haveValue;
+
   try {
     const res = await api("/api/faria/swaps", {
       method: "POST",
       body: JSON.stringify({
-        haveTitle: fd.get("haveTitle"),
-        haveValue: Number(fd.get("haveValue")),
-        wantTitle: fd.get("wantTitle"),
-        wantValue: Number(fd.get("wantValue")),
+        haveTitle,
+        haveValue,
+        wantTitle,
+        wantValue,
       }),
     });
     swapForm.reset();
     showMessage(
       res.newCyclesFound > 0
         ? `Swap posted and matched into ${res.newCyclesFound} swap chain(s)!`
-        : "Swap request posted. Waiting for matching participants.",
+        : "Swap request posted! Added to All Swaps below.",
       "success"
     );
     await loadSwaps();
