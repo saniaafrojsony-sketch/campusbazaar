@@ -36,6 +36,19 @@ function formatDate(value) {
   });
 }
 
+function sellerTrustText(seller) {
+  if (!seller) return "";
+  const rating =
+    seller.ratingCount > 0
+      ? "★ " + Number(seller.averageRating).toFixed(1) + " (" + seller.ratingCount + ")"
+      : "No ratings yet";
+  const trust =
+    seller.trustScore == null
+      ? ""
+      : " - Trust " + Number(seller.trustScore).toFixed(0) + "/100";
+  return ' <span class="trust-line">' + rating + trust + "</span>";
+}
+
 function conditionLabel(condition) {
   if (condition === "LIKE_NEW") return "Like new";
   if (condition === "FAIR") return "Fair";
@@ -99,7 +112,14 @@ function cardHtml(book) {
       ? '<p class="muted">Price dropped ' + drops + " time" + (drops === 1 ? "" : "s") + "</p>"
       : "") +
     '<p class="muted">Seller: ' +
-    escapeHtml(book.seller.name) +
+    (book.seller
+      ? '<a href="/sellers/' +
+        book.seller.id +
+        '">' +
+        escapeHtml(book.seller.name) +
+        "</a>" +
+        sellerTrustText(book.seller)
+      : "Unknown") +
     "</p>" +
     "</div>" +
     "</article>"

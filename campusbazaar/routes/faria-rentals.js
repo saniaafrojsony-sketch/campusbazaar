@@ -1,5 +1,6 @@
 const express = require("express");
 const prisma = require("../db");
+const { refreshSellerTrust } = require("../trust");
 
 const router = express.Router();
 
@@ -179,6 +180,7 @@ router.patch("/:id/confirm-return", requireAuth, async (req, res) => {
       },
     });
 
+    await refreshSellerTrust(rental.ownerId);
     res.json({ rental: updated });
   } catch (err) {
     console.error(err);
@@ -192,13 +194,34 @@ router.get("/", async (_req, res) => {
     const rentals = await prisma.bookRental.findMany({
       orderBy: { createdAt: "desc" },
       include: {
-        owner: { select: { id: true, name: true } },
+        owner: {
+          select: {
+            id: true,
+            name: true,
+            trustScore: true,
+            averageRating: true,
+            ratingCount: true,
+          },
+        },
         renter: { select: { id: true, name: true, email: true } },
       },
     });
 
+    const ratings = rentals.length
+      ? await prisma.rating.findMany({
+          where: {
+            orderType: "RENTAL",
+            orderId: { in: rentals.map((r) => r.id) },
+          },
+        })
+      : [];
+    const ratingByRental = new Map(
+      ratings.map((rating) => [rating.orderId, rating]),
+    );
+
     const enriched = rentals.map((r) => ({
       ...r,
+      rating: ratingByRental.get(r.id) || null,
       liveSettlement: computeRentalSettlement(r),
     }));
 
