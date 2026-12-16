@@ -288,3 +288,6 @@ router.patch("/cycles/:cycleId/confirm", requireAuth, async (req, res) => {
   }
   
 });
+module.exports = router;
+
+module.exports = router;
