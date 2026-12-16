@@ -87,7 +87,6 @@ window.viewPayoutReport = async function (stallId) {
     showMessage(err.message);
   }
 };
-
 saleForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   const fd = new FormData(saleForm);
