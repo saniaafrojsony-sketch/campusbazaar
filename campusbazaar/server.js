@@ -1,5 +1,4 @@
 require("dotenv").config();
-
 const express = require("express");
 const path = require("path");
 const crypto = require("crypto");
@@ -52,12 +51,14 @@ const ALLERGENS = [
 ];
 
 // ---------- Middleware ----------
-
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
+ feature/stall-leaderboard-Faria
+
 
 app.set("trust proxy", 1);
 
+ main
 app.use(
   cookieSession({
     name: "campusbazaar.sid",
@@ -68,11 +69,9 @@ app.use(
     maxAge: 1000 * 60 * 60 * 24 * 7,
   }),
 );
-
 app.use(express.static(path.join(__dirname, "public")));
 
 // ---------- Small helpers ----------
-
 function cleanEmail(value) {
   return String(value || "")
     .trim()
@@ -124,7 +123,6 @@ function requireAdmin(req, res, next) {
 }
 
 // ---------- Settings helpers ----------
-
 // Read the single settings row. Falls back to the defaults if it is missing.
 async function getSettings() {
   const row = await prisma.platformSetting.findUnique({ where: { id: 1 } });
@@ -151,7 +149,6 @@ function publicSettings(settings) {
 }
 
 // ---------- Book listing helpers ----------
-
 const BOOK_TYPES = ["BOOK", "OTHER"];
 const BOOK_CONDITIONS = ["LIKE_NEW", "GOOD", "FAIR"];
 
@@ -179,8 +176,11 @@ function readBookInput(body, settings) {
     .trim()
     .toUpperCase();
   const condition = String(body.condition || "").toUpperCase();
+ feature/stall-leaderboard-Faria
+
   const pickupPoint = String(body.pickupPoint || "").trim();
 
+ main
   const originalPrice = Number(body.originalPrice);
   const askingPrice = Number(body.askingPrice);
   const floorPrice = Number(body.floorPrice);
@@ -188,21 +188,17 @@ function readBookInput(body, settings) {
   if (title.length < 2 || title.length > 100) {
     return { error: "Title must be 2 to 100 characters." };
   }
-
   if (!BOOK_TYPES.includes(itemType)) {
     return { error: "Item type must be Book or Other." };
   }
-
   if (courseCode && !/^[A-Z0-9 -]{2,20}$/.test(courseCode)) {
     return {
       error: "Course code can only use letters, numbers, spaces and hyphens.",
     };
   }
-
   if (!BOOK_CONDITIONS.includes(condition)) {
     return { error: "Condition must be Like new, Good or Fair." };
   }
-
   if (
     !Number.isFinite(originalPrice) ||
     originalPrice < 1 ||
@@ -210,7 +206,6 @@ function readBookInput(body, settings) {
   ) {
     return { error: "Original price must be between 1 and 100000 BDT." };
   }
-
   if (
     !Number.isFinite(askingPrice) ||
     askingPrice < 1 ||
@@ -218,7 +213,6 @@ function readBookInput(body, settings) {
   ) {
     return { error: "Asking price must be between 1 and the original price." };
   }
-
   if (
     !Number.isFinite(floorPrice) ||
     floorPrice < 1 ||
@@ -226,12 +220,16 @@ function readBookInput(body, settings) {
   ) {
     return { error: "Floor price must be between 1 and the asking price." };
   }
+ feature/stall-leaderboard-Faria
+  if (photoUrl && !/^https?:\/\//i.test(photoUrl) && !photoUrl.startsWith("/")) {
+
 
   if (
     photoUrl &&
     !/^https?:\/\//i.test(photoUrl) &&
     !photoUrl.startsWith("/")
   ) {
+ main
     return { error: "Photo URL must start with http:// or https://." };
   }
 
@@ -261,12 +259,10 @@ async function applyWeeklyDrops(listing) {
   if (listing.status !== "OPEN" || !listing.nextPriceDropAt) {
     return listing;
   }
-
   const drop = Number(listing.weeklyDropPercent) / 100;
   if (drop <= 0) {
     return listing;
   }
-
   const now = new Date();
   let price = listing.currentPrice;
   let next = new Date(listing.nextPriceDropAt);
@@ -277,11 +273,9 @@ async function applyWeeklyDrops(listing) {
       listing.floorPrice,
       roundMoney(price * (1 - drop)),
     );
-
     if (newPrice >= price) {
       break;
     }
-
     changes.push({ oldPrice: price, newPrice });
     price = newPrice;
     next = new Date(next.getTime() + 7 * 24 * 60 * 60 * 1000);
@@ -292,7 +286,6 @@ async function applyWeeklyDrops(listing) {
   }
 
   const nextPriceDropAt = price <= listing.floorPrice ? null : next;
-
   await prisma.$transaction([
     prisma.bookListing.update({
       where: { id: listing.id },
@@ -315,7 +308,6 @@ async function applyWeeklyDrops(listing) {
   });
 
   const updated = { ...listing, currentPrice: price, nextPriceDropAt };
-
   // The count was read before these drops were saved, so add them in.
   if (updated._count && updated._count.priceChanges != null) {
     updated._count = {
@@ -323,12 +315,10 @@ async function applyWeeklyDrops(listing) {
       priceChanges: updated._count.priceChanges + changes.length,
     };
   }
-
   return updated;
 }
 
 // ---------- Food listing helpers ----------
-
 // A listing is OPEN until the seller closes it, the cutoff passes,
 // or the quantity reaches zero.
 function listingStatus(listing) {
@@ -366,6 +356,11 @@ function readAllergenList(value) {
 function readFoodInput(body, settings) {
   const name = String(body.name || "").trim();
   const photoUrl = String(body.photoUrl || "").trim();
+ feature/stall-leaderboard-Faria
+  const allergens = String(body.allergens || "").trim();
+  const price = Number(body.price);
+  const quantityCap = Number(body.quantityCap);
+
   const allergens = readAllergenList(body.allergens);
   const category = String(body.category || "OTHER")
     .trim()
@@ -381,6 +376,7 @@ function readFoodInput(body, settings) {
     ? Number(body.consumeWithinHours)
     : null;
 
+ main
   const orderCutoff = new Date(body.orderCutoff);
   const pickupStart = new Date(body.pickupStart);
   const pickupEnd = new Date(body.pickupEnd);
@@ -388,7 +384,6 @@ function readFoodInput(body, settings) {
   if (name.length < 2 || name.length > 80) {
     return { error: "Food name must be 2 to 80 characters." };
   }
-
   if (
     !Number.isFinite(price) ||
     price < settings.minFoodPrice ||
@@ -398,10 +393,16 @@ function readFoodInput(body, settings) {
       error: `Price must be between ${settings.minFoodPrice} and ${settings.maxFoodPrice} BDT.`,
     };
   }
-
   if (!Number.isInteger(quantityCap) || quantityCap < 1 || quantityCap > 500) {
     return { error: "Quantity cap must be a whole number between 1 and 500." };
   }
+ feature/stall-leaderboard-Faria
+  if (photoUrl && !/^https?:\/\//i.test(photoUrl) && !photoUrl.startsWith("/")) {
+    return { error: "Photo URL must start with http:// or https://." };
+  }
+  if (allergens.length > 200) {
+    return { error: "Allergens list is too long (max 200 characters)." };
+
 
   if (!FOOD_CATEGORIES.includes(category)) {
     return { error: "Please choose a valid food category." };
@@ -440,8 +441,8 @@ function readFoodInput(body, settings) {
     !photoUrl.startsWith("/")
   ) {
     return { error: "Photo URL must start with http:// or https://." };
+ main
   }
-
   if (
     Number.isNaN(orderCutoff.getTime()) ||
     Number.isNaN(pickupStart.getTime()) ||
@@ -449,15 +450,12 @@ function readFoodInput(body, settings) {
   ) {
     return { error: "Please fill in the cutoff and pickup times." };
   }
-
   if (orderCutoff <= new Date()) {
     return { error: "Order cutoff must be in the future." };
   }
-
   if (pickupEnd <= pickupStart) {
     return { error: "Pickup end must be after pickup start." };
   }
-
   if (orderCutoff > pickupStart) {
     return { error: "Order cutoff must be before pickup starts." };
   }
@@ -529,7 +527,6 @@ function readSettingsInput(body, current = DEFAULT_SETTINGS) {
   ) {
     return { error: "Minimum food price must be between 1 and 100000 BDT." };
   }
-
   if (
     !Number.isFinite(maxFoodPrice) ||
     maxFoodPrice <= minFoodPrice ||
@@ -537,7 +534,6 @@ function readSettingsInput(body, current = DEFAULT_SETTINGS) {
   ) {
     return { error: "Maximum food price must be above the minimum price." };
   }
-
   if (
     !Number.isFinite(weeklyPriceDropPercent) ||
     weeklyPriceDropPercent < 0 ||
@@ -551,7 +547,6 @@ function readSettingsInput(body, current = DEFAULT_SETTINGS) {
     ["Good", goodFactor],
     ["Fair", fairFactor],
   ];
-
   for (const [label, factor] of factors) {
     if (!Number.isFinite(factor) || factor < 0.05 || factor > 1) {
       return { error: `${label} condition factor must be between 0.05 and 1.` };
@@ -597,7 +592,6 @@ function readSettingsInput(body, current = DEFAULT_SETTINGS) {
 
   // Keep prices to two decimals so the dashboard never shows long fractions.
   const round = (value) => Math.round(value * 100) / 100;
-
   return {
     data: {
       minFoodPrice: round(minFoodPrice),
@@ -617,7 +611,6 @@ function readSettingsInput(body, current = DEFAULT_SETTINGS) {
 }
 
 // ---------- Pages ----------
-
 app.get("/", (_req, res) => {
   res.sendFile(path.join(__dirname, "public", "index.html"));
 });
@@ -691,14 +684,12 @@ app.get("/admin/payments", (_req, res) => {
 });
 
 // ---------- Auth API ----------
-
 // Create an account and log the user in.
 app.post("/api/register", async (req, res) => {
   try {
     const name = String(req.body.name || "").trim();
     const email = cleanEmail(req.body.email);
     const password = String(req.body.password || "");
-
     // For now people can pick SELLER themselves. Later an admin will approve sellers.
     const role = req.body.role === "SELLER" ? "SELLER" : "STUDENT";
 
@@ -707,11 +698,9 @@ app.post("/api/register", async (req, res) => {
         .status(400)
         .json({ error: "Name, email and password are required." });
     }
-
     if (!email.includes("@")) {
       return res.status(400).json({ error: "Please enter a valid email." });
     }
-
     if (password.length < 6) {
       return res
         .status(400)
@@ -726,7 +715,6 @@ app.post("/api/register", async (req, res) => {
     }
 
     const passwordHash = await bcrypt.hash(password, 10);
-
     const user = await prisma.user.create({
       data: { name, email, passwordHash, role },
     });
@@ -810,7 +798,6 @@ app.post("/api/logout", (req, res) => {
 });
 
 // ---------- Seller food API ----------
-
 // All listings that belong to the logged-in seller.
 app.get("/api/seller/foods", requireSeller, async (req, res) => {
   try {
@@ -818,7 +805,6 @@ app.get("/api/seller/foods", requireSeller, async (req, res) => {
       where: { sellerId: req.session.user.id },
       orderBy: { createdAt: "desc" },
     });
-
     res.json({ foods: foods.map(withStatus) });
   } catch (error) {
     console.error(error);
@@ -843,7 +829,6 @@ app.post("/api/seller/foods", requireSeller, async (req, res) => {
         status: "OPEN",
       },
     });
-
     res.status(201).json({ food: withStatus(food) });
   } catch (error) {
     console.error(error);
@@ -856,11 +841,9 @@ app.patch("/api/seller/foods/:id", requireSeller, async (req, res) => {
   try {
     const id = Number(req.params.id);
     const listing = await prisma.foodListing.findUnique({ where: { id } });
-
     if (!listing || listing.sellerId !== req.session.user.id) {
       return res.status(404).json({ error: "Listing not found." });
     }
-
     if (listingStatus(listing) !== "OPEN") {
       return res
         .status(400)
@@ -880,7 +863,6 @@ app.patch("/api/seller/foods/:id", requireSeller, async (req, res) => {
         quantityLeft: Math.min(listing.quantityLeft, input.data.quantityCap),
       },
     });
-
     res.json({ food: withStatus(food) });
   } catch (error) {
     console.error(error);
@@ -893,11 +875,9 @@ app.patch("/api/seller/foods/:id/close", requireSeller, async (req, res) => {
   try {
     const id = Number(req.params.id);
     const listing = await prisma.foodListing.findUnique({ where: { id } });
-
     if (!listing || listing.sellerId !== req.session.user.id) {
       return res.status(404).json({ error: "Listing not found." });
     }
-
     if (listingStatus(listing) !== "OPEN") {
       return res.status(400).json({ error: "This listing is already closed." });
     }
@@ -906,7 +886,6 @@ app.patch("/api/seller/foods/:id/close", requireSeller, async (req, res) => {
       where: { id },
       data: { status: "CLOSED" },
     });
-
     res.json({ food: withStatus(food) });
   } catch (error) {
     console.error(error);
@@ -1772,7 +1751,6 @@ app.patch("/api/admin/club-reps/:userId", requireAdmin, async (req, res) => {
 });
 
 // ---------- Book listing API ----------
-
 // The seller's own books, with any weekly drops applied first.
 app.get("/api/seller/books", requireSeller, async (req, res) => {
   try {
@@ -1780,7 +1758,6 @@ app.get("/api/seller/books", requireSeller, async (req, res) => {
       where: { sellerId: req.session.user.id },
       orderBy: { createdAt: "desc" },
     });
-
     res.json({ books: await Promise.all(books.map(applyWeeklyDrops)) });
   } catch (error) {
     console.error(error);
@@ -1807,9 +1784,12 @@ app.post("/api/seller/books", requireSeller, async (req, res) => {
         status: "OPEN",
       },
     });
+ feature/stall-leaderboard-Faria
+
 
     await notifyWishlistMatchesForBook(book);
 
+ main
     res.status(201).json({ book });
   } catch (error) {
     console.error(error);
@@ -1822,11 +1802,9 @@ app.patch("/api/seller/books/:id", requireSeller, async (req, res) => {
   try {
     const id = Number(req.params.id);
     const listing = await prisma.bookListing.findUnique({ where: { id } });
-
     if (!listing || listing.sellerId !== req.session.user.id) {
       return res.status(404).json({ error: "Book listing not found." });
     }
-
     if (listing.status !== "OPEN") {
       return res
         .status(400)
@@ -1840,13 +1818,11 @@ app.patch("/api/seller/books/:id", requireSeller, async (req, res) => {
     }
 
     const askingChanged = input.data.askingPrice !== listing.askingPrice;
-
     // A new asking price restarts the weekly countdown. Otherwise the floor
     // can only lift the current price, never lower it.
     const currentPrice = askingChanged
       ? input.data.askingPrice
       : Math.max(listing.currentPrice, input.data.floorPrice);
-
     const nextPriceDropAt = askingChanged
       ? new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
       : listing.nextPriceDropAt;
@@ -1882,11 +1858,9 @@ app.patch("/api/seller/books/:id/close", requireSeller, async (req, res) => {
   try {
     const id = Number(req.params.id);
     const listing = await prisma.bookListing.findUnique({ where: { id } });
-
     if (!listing || listing.sellerId !== req.session.user.id) {
       return res.status(404).json({ error: "Book listing not found." });
     }
-
     if (listing.status !== "OPEN") {
       return res.status(400).json({ error: "This listing is already closed." });
     }
@@ -1895,7 +1869,6 @@ app.patch("/api/seller/books/:id/close", requireSeller, async (req, res) => {
       where: { id },
       data: { status: "CLOSED", nextPriceDropAt: null },
     });
-
     res.json({ book });
   } catch (error) {
     console.error(error);
@@ -1915,6 +1888,9 @@ app.get("/api/books", async (req, res) => {
     ).trim();
     const sort = String(req.query.sort || "newest").trim().toLowerCase();
 
+ feature/stall-leaderboard-Faria
+    const where = { status: "OPEN" };
+
     const hasMin = req.query.minPrice !== "" && req.query.minPrice != null;
     const hasMax = req.query.maxPrice !== "" && req.query.maxPrice != null;
     const minPrice = hasMin ? Number(req.query.minPrice) : null;
@@ -1922,18 +1898,16 @@ app.get("/api/books", async (req, res) => {
 
     const where = { status: { in: ["OPEN", "RESERVED"] } };
 
+ main
     if (BOOK_CONDITIONS.includes(condition)) {
       where.condition = condition;
     }
-
     if (BOOK_TYPES.includes(type)) {
       where.itemType = type;
     }
-
     if (courseCode) {
       where.courseCode = { contains: courseCode, mode: "insensitive" };
     }
-
     if (q) {
       where.title = { contains: q, mode: "insensitive" };
     }
@@ -1994,7 +1968,6 @@ app.get("/api/books", async (req, res) => {
 });
 
 // ---------- Platform settings API ----------
-
 // Public numbers the listing forms need (price limits and price-drop rules).
 app.get("/api/settings", async (_req, res) => {
   try {
@@ -2029,16 +2002,26 @@ app.patch("/api/admin/settings", requireAdmin, async (req, res) => {
       update: input.data,
       create: { id: 1, ...input.data },
     });
+ feature/stall-leaderboard-Faria
+
 
     // Trust weights or the alert threshold may have changed, so refresh
     // every seller score now and alert admins if someone is below the line.
     await refreshAllSellersTrust({ notify: true });
 
+ main
     res.json({ settings: publicSettings(settings) });
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: "Could not save the settings." });
   }
+});
+
+ feature/stall-leaderboard-Faria
+// ---------- Feature: Live Stall Sales & Leaderboard ----------
+app.use("/api/fairs", require("./routes/stall-leaderboard"));
+app.get("/fairs/leaderboard", (_req, res) => {
+  res.sendFile(path.join(__dirname, "public", "stall-leaderboard.html"));
 });
 
 // ---------- Feature: Live Stall Sales & Leaderboard (Faria) ----------
@@ -2071,9 +2054,16 @@ app.use("/api", require("./routes/search-wishlist"));
 app.use("/api", require("./routes/payment-tracker"));
 
 // ---------- Health check ----------
+ main
 
+// ---------- Health check ----------
 app.get("/api/health", (_req, res) => {
   res.json({ status: "ok", service: "CampusBazaar" });
+});
+
+ feature/stall-leaderboard-Faria
+app.listen(PORT, () => {
+  console.log(`CampusBazaar running at http://localhost:${PORT}`);
 });
 
 if (require.main === module) {
@@ -2083,3 +2073,4 @@ if (require.main === module) {
 }
 
 module.exports = app;
+ main
