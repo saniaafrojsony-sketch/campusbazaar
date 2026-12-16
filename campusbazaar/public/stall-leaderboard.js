@@ -19,13 +19,11 @@ async function api(url, options = {}) {
     ...options,
   });
   const data = await res.json().catch(() => ({}));
- feature/stall-leaderboard-Faria
 
   if (res.status === 401) {
     location.href = "/login";
     throw new Error("Please log in first.");
   }
- main
   if (!res.ok) throw new Error(data.error || "Request failed.");
   return data;
 }
@@ -90,7 +88,6 @@ window.viewPayoutReport = async function (stallId) {
     showMessage(err.message);
   }
 };
-
 saleForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   const fd = new FormData(saleForm);
