@@ -38,7 +38,13 @@ async function call(path, options = {}, cookie) {
   return {
     status: res.status,
     body,
-    cookie: (res.headers.get("set-cookie") || "").split(";")[0],
+    cookie: (typeof res.headers.getSetCookie === "function"
+      ? res.headers.getSetCookie()
+      : [res.headers.get("set-cookie") || ""]
+    )
+      .map((item) => item.split(";")[0])
+      .filter(Boolean)
+      .join("; "),
   };
 }
 
