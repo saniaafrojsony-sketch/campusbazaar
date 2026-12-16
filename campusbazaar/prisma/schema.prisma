@@ -9,23 +9,6 @@ datasource db {
 }
 
 model User {
- feature/disputes-autoblock-Faria
-  id                Int             @id @default(autoincrement())
-  name              String
-  email             String          @unique
-  passwordHash      String
-  role              String          @default("STUDENT")
-  createdAt         DateTime        @default(now())
-  updatedAt         DateTime        @updatedAt
-  foodListings      FoodListing[]
-  bookListings      BookListing[]
-  isSuspended       Boolean         @default(false)
-  suspendedReason   String?
-  blockedUntil      DateTime?
-  missedPickupCount Int             @default(0)
-  reportsFiled      DisputeReport[] @relation("ReporterReports")
-  reportsReceived   DisputeReport[] @relation("SellerReports")
-
   id                 Int               @id @default(autoincrement())
   name               String
   email              String            @unique
@@ -75,10 +58,9 @@ model User {
   needReplies       NeedReply[]
   paymentsAsPayer   Payment[]       @relation("PaymentPayer")
   paymentsAsEarner  Payment[]       @relation("PaymentEarner")
- main
 }
 
-// One row (id=1) holds the limits the admin controls.
+// One row (id = 1) holds the limits the admin controls.
 // The server falls back to the same defaults if this row does not exist yet.
 model PlatformSetting {
   id                     Int      @id @default(1)
@@ -88,26 +70,11 @@ model PlatformSetting {
   likeNewFactor          Float    @default(0.75)
   goodFactor             Float    @default(0.6)
   fairFactor             Float    @default(0.4)
- feature/disputes-autoblock-Faria
-  sellerReportLimit      Int      @default(3)
-  buyerNoShowLimit       Int      @default(3)
-  buyerBlockDays         Int      @default(7)
-
   platformFeePercent     Float    @default(5.0)
   sellerReportLimit      Int      @default(3)
   buyerNoShowLimit       Int      @default(3)
   buyerBlockDays         Int      @default(7)
   defaultMaxPerOrder     Int      @default(5)
- feature/admin-dashboard-ratul
-  lateFeePerDay          Float    @default(25)
-  lowTrustThreshold      Float    @default(62)
-  trustWeightRating      Float    @default(75)
-  trustWeightCompleted   Float    @default(1.5)
-  trustWeightUpheld      Float    @default(15)
-  trustWeightMissed      Float    @default(10)
-  bulkDiscountTiers      Json?
-  paymentUnconfirmedDays Int      @default(3)
-
 
   // Admin-set seller trust score weights and alert threshold.
   trustWeightRating      Float    @default(60)
@@ -116,8 +83,6 @@ model PlatformSetting {
   trustWeightMissed      Float    @default(10)
   trustCompletedTarget   Int      @default(20)
   trustAlertThreshold    Float    @default(60)
- main
- main
   updatedAt              DateTime @updatedAt
   lateFeePerDay          Float    @default(15)
 }
@@ -126,16 +91,12 @@ model FoodListing {
   id           Int      @id @default(autoincrement())
   sellerId     Int
   seller       User     @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+
   name         String
   photoUrl     String?
   price        Float
   quantityCap  Int
   quantityLeft Int
- feature/disputes-autoblock-Faria
-  allergens    String?
-  isHalal      Boolean  @default(false)
-  isVeg        Boolean  @default(false)
-
 
   // MAIN, SNACK, DESSERT, DRINK or OTHER.
   category     String   @default("OTHER")
@@ -152,10 +113,10 @@ model FoodListing {
   // Optional "consume within" notice in hours.
   consumeWithinHours Int?
 
- main
   orderCutoff  DateTime
   pickupStart  DateTime
   pickupEnd    DateTime
+
   status       String   @default("OPEN")
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
@@ -171,26 +132,24 @@ model FoodListing {
 // current price drops by the admin-set percentage every week until it reaches
 // that floor. Every drop is saved in PriceChange so buyers can see the history.
 model BookListing {
-  id                Int           @id @default(autoincrement())
+  id                Int      @id @default(autoincrement())
   sellerId          Int
-  seller            User          @relation(fields: [sellerId], references: [id], onDelete: Cascade)
-  itemType          String        @default("BOOK") // BOOK or OTHER
+  seller            User     @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+
+  itemType          String   @default("BOOK") // BOOK or OTHER
   title             String
   photoUrl          String?
   courseCode        String? // e.g. CSE471, optional
   condition         String // LIKE_NEW, GOOD or FAIR
+
   originalPrice     Float
   suggestedPrice    Float
   askingPrice       Float
   currentPrice      Float
   floorPrice        Float
-  weeklyDropPercent Float         @default(10)
-  nextPriceDropAt   DateTime?
- feature/disputes-autoblock-Faria
-  status            String        @default("OPEN")
-  createdAt         DateTime      @default(now())
-  updatedAt         DateTime      @updatedAt
 
+  weeklyDropPercent Float    @default(10)
+  nextPriceDropAt   DateTime?
   pickupPoint       String?
   reservedById      Int?
   handoverCode      String?
@@ -199,7 +158,6 @@ model BookListing {
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 
- main
   priceChanges      PriceChange[]
 
   @@index([sellerId])
@@ -217,8 +175,6 @@ model PriceChange {
 
   @@index([bookListingId])
 }
-
- feature/disputes-autoblock-Faria
 
 // ---------- Feature: Live Stall Sales & Leaderboard ----------
 model FairStall {
@@ -257,7 +213,6 @@ model StallSale {
   @@index([stallId])
 }
 
- main
 // ---------- Feature: Reports, Dispute Handling & Auto-Blocking ----------
 model DisputeReport {
   id              Int       @id @default(autoincrement())
@@ -304,9 +259,6 @@ model NotificationLog {
   sentAt  DateTime @default(now())
 
   @@index([userId])
- feature/disputes-autoblock-Faria
-}
-
 }
 
 // One row per food pre-order. It carries the numbers the later seller
@@ -577,4 +529,3 @@ model Payment {
   @@index([earnerId])
   @@index([status])
 }
- main
