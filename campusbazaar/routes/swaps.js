@@ -18,6 +18,12 @@ function requireAuth(req, res, next) {
   next();
 }
 
+function formatTopUpText(amount) {
+  if (amount > 0) return `Pay ${amount} BDT top-up`;
+  if (amount < 0) return `Receive ${Math.abs(amount)} BDT top-up`;
+  return "0 BDT (Even trade)";
+}
+
 // Helper: Check if Post A's offered item matches Post B's wanted item
 function itemsMatch(haveTitle, wantTitle) {
   const a = normalizeTitle(haveTitle);
@@ -200,10 +206,17 @@ router.post("/", requireAuth, async (req, res) => {
   }
 });
 
-// 2. Participant confirms receipt -> swap completes ONLY when every participant confirms
+// 2. Participant confirms receipt -> swap completes ONLY when every participant confirms,
+// then generates a transaction receipt for every participant
 router.patch("/cycles/:cycleId/confirm", requireAuth, async (req, res) => {
   try {
     const cycleId = Number(req.params.cycleId);
+    const cycle = await prisma.swapCycle.findUnique({ where: { id: cycleId } });
+
+    if (!cycle) {
+      return res.status(404).json({ error: "Swap chain not found." });
+    }
+
     const participant = await prisma.swapParticipant.findFirst({
       where: { cycleId, userId: req.session.user.id },
     });
@@ -212,26 +225,77 @@ router.patch("/cycles/:cycleId/confirm", requireAuth, async (req, res) => {
       return res.status(403).json({ error: "You are not part of this swap chain." });
     }
 
-    await prisma.swapParticipant.update({
-      where: { id: participant.id },
-      data: { confirmedReceipt: true, confirmedAt: new Date() },
+    if (!participant.confirmedReceipt) {
+      await prisma.swapParticipant.update({
+        where: { id: participant.id },
+        data: { confirmedReceipt: true, confirmedAt: new Date() },
+      });
+    }
+
+    const allParticipants = await prisma.swapParticipant.findMany({
+      where: { cycleId },
+      include: { user: { select: { id: true, name: true, email: true } } },
+      orderBy: { id: "asc" },
     });
 
-    const allParticipants = await prisma.swapParticipant.findMany({ where: { cycleId } });
     const allConfirmed = allParticipants.every((p) => p.confirmedReceipt);
 
-    if (allConfirmed) {
+    if (allConfirmed && cycle.status !== "COMPLETED") {
+      const completedAt = new Date();
+
       await prisma.swapCycle.update({
         where: { id: cycleId },
         data: { status: "COMPLETED" },
       });
+
       await prisma.swapPost.updateMany({
         where: { id: { in: allParticipants.map((p) => p.postId) } },
         data: { status: "COMPLETED" },
       });
+
+      const chainLines = allParticipants
+        .map(
+          (p) =>
+            `- ${p.user.name}: Gave "${p.givesItem}" (${p.givesValue} BDT) → Received "${p.receivesItem}" (${p.receivesValue} BDT) | ${formatTopUpText(p.suggestedTopUp)}`
+        )
+        .join("\n");
+
+      await prisma.notificationLog.createMany({
+        data: allParticipants.map((p) => ({
+          userId: p.user.id,
+          emailTo: p.user.email,
+          subject: `CampusBazaar Swap Receipt #SWAP-${cycleId}-${p.id} (${cycle.cycleSize}-Way Chain)`,
+          body: [
+            `Receipt ID: SWAP-${cycleId}-${p.id}`,
+            `Status: COMPLETED (${cycle.cycleSize}-Way Swap Chain #${cycleId})`,
+            `Completed At: ${completedAt.toLocaleString()}`,
+            `Participant: ${p.user.name} (${p.user.email})`,
+            `Handed Over: ${p.givesItem} (${p.givesValue} BDT)`,
+            `Received: ${p.receivesItem} (${p.receivesValue} BDT)`,
+            `Top-Up Settlement: ${formatTopUpText(p.suggestedTopUp)}`,
+            ``,
+            `Full Swap Chain Summary:`,
+            chainLines,
+          ].join("\n"),
+        })),
+      });
     }
 
-    res.json({ confirmed: true, cycleCompleted: allConfirmed });
+    const updatedCycle = await prisma.swapCycle.findUnique({
+      where: { id: cycleId },
+      include: {
+        participants: {
+          orderBy: { id: "asc" },
+          include: { user: { select: { id: true, name: true, email: true } } },
+        },
+      },
+    });
+
+    res.json({
+      confirmed: true,
+      cycleCompleted: allConfirmed,
+      cycle: updatedCycle,
+    });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Could not confirm swap receipt." });
@@ -250,7 +314,8 @@ router.get("/", async (_req, res) => {
         orderBy: { createdAt: "desc" },
         include: {
           participants: {
-            include: { user: { select: { id: true, name: true } } },
+            orderBy: { id: "asc" },
+            include: { user: { select: { id: true, name: true, email: true } } },
           },
         },
       }),
