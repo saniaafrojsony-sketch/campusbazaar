@@ -1418,6 +1418,14 @@ app.use("/api/fairs", require("./routes/stall-leaderboard"));
 // ---------- Feature: Reports, Disputes & Auto-Blocking (Faria) ----------
 app.use("/api/disputes", require("./routes/disputes-autoblock"));
 
+
+// ---------- Mount Hook: Branch 1 (Book Rental & Return Tracking) ----------
+app.use("/api/faria/rentals", require("./routes/faria-rentals"));
+app.get("/faria/rentals", (_req, res) => {
+  res.sendFile(path.join(__dirname, "public", "faria-rentals.html"));
+});
+
+
 // ---------- Health check ----------
 
 app.get("/api/health", (_req, res) => {
