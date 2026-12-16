@@ -9,29 +9,31 @@ datasource db {
 }
 
 model User {
-  id                Int             @id @default(autoincrement())
-  name              String
-  email             String          @unique
-  passwordHash      String
-  role              String          @default("STUDENT")
+  id                 Int               @id @default(autoincrement())
+  name               String
+  email              String            @unique
+  passwordHash       String
+  role               String            @default("STUDENT")
   // Saved from the profile page. Used to warn the student before ordering
   // an item that contains one of these allergens.
-  allergens         String[]        @default([])
-  createdAt         DateTime        @default(now())
-  updatedAt         DateTime        @updatedAt
-  foodListings      FoodListing[]
-  bookListings      BookListing[]
-  isSuspended       Boolean         @default(false)
-  suspendedReason   String?
-  blockedUntil      DateTime?
-  missedPickupCount Int             @default(0)
-  reportsFiled      DisputeReport[] @relation("ReporterReports")
-  reportsReceived   DisputeReport[] @relation("SellerReports")
-  managedStalls     FairStall[]     @relation("ClubRepStalls")
-  studentOrders     FoodOrder[]     @relation("StudentOrders")
-  sellerOrders      FoodOrder[]     @relation("SellerOrders")
-  rentalsOwned     BookRental[] @relation("BookOwnerRentals")
-  rentalsTaken     BookRental[] @relation("BookRenterRentals")
+  allergens          String[]          @default([])
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+  foodListings       FoodListing[]
+  bookListings       BookListing[]
+  isSuspended        Boolean           @default(false)
+  suspendedReason    String?
+  blockedUntil       DateTime?
+  missedPickupCount  Int               @default(0)
+  reportsFiled       DisputeReport[]   @relation("ReporterReports")
+  reportsReceived    DisputeReport[]   @relation("SellerReports")
+  managedStalls      FairStall[]       @relation("ClubRepStalls")
+  studentOrders      FoodOrder[]       @relation("StudentOrders")
+  sellerOrders       FoodOrder[]       @relation("SellerOrders")
+  rentalsOwned       BookRental[]      @relation("BookOwnerRentals")
+  rentalsTaken       BookRental[]      @relation("BookRenterRentals")
+  swapPosts          SwapPost[]
+  swapParticipations SwapParticipant[]
 }
 
 // One row (id = 1) holds the limits the admin controls.
@@ -50,7 +52,7 @@ model PlatformSetting {
   buyerBlockDays         Int      @default(7)
   defaultMaxPerOrder     Int      @default(5)
   updatedAt              DateTime @updatedAt
-  lateFeePerDay    Float        @default(15)
+  lateFeePerDay          Float    @default(15)
 }
 
 model FoodListing {
@@ -252,6 +254,7 @@ model FoodOrder {
   @@index([status])
 }
 
+// ---------- Feature: Book Rental & Return Tracking ----------
 model BookRental {
   id               Int       @id @default(autoincrement())
   bookTitle        String
@@ -278,4 +281,49 @@ model BookRental {
   @@index([ownerId])
   @@index([renterId])
   @@index([status])
+}
+
+// ---------- Feature: Swap Requests & Chain Matching ----------
+model SwapPost {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  haveTitle String
+  haveValue Float
+  wantTitle String
+  wantValue Float
+  status    String   @default("OPEN") // OPEN, MATCHED, COMPLETED
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@index([status])
+}
+
+model SwapCycle {
+  id           Int               @id @default(autoincrement())
+  cycleSize    Int               // 2 (2-way) or 3 (3-way)
+  status       String            @default("PROPOSED") // PROPOSED, COMPLETED
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+  participants SwapParticipant[]
+}
+
+model SwapParticipant {
+  id               Int       @id @default(autoincrement())
+  cycleId          Int
+  cycle            SwapCycle @relation(fields: [cycleId], references: [id], onDelete: Cascade)
+  postId           Int
+  userId           Int
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  givesItem        String
+  givesValue       Float
+  receivesItem     String
+  receivesValue    Float
+  suggestedTopUp   Float     @default(0)
+  confirmedReceipt Boolean   @default(false)
+  confirmedAt      DateTime?
+
+  @@index([cycleId])
+  @@index([userId])
 }
