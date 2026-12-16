@@ -9,18 +9,6 @@ datasource db {
 }
 
 model User {
- feature/stall-leaderboard-Faria
-  id            Int           @id @default(autoincrement())
-  name          String
-  email         String        @unique
-  passwordHash  String
-  role          String        @default("STUDENT")
-  createdAt     DateTime      @default(now())
-  updatedAt     DateTime      @updatedAt
-  foodListings  FoodListing[]
-  bookListings  BookListing[]
-  managedStalls FairStall[]   @relation("ClubRepStalls")
-
   id                 Int               @id @default(autoincrement())
   name               String
   email              String            @unique
@@ -70,10 +58,9 @@ model User {
   needReplies       NeedReply[]
   paymentsAsPayer   Payment[]       @relation("PaymentPayer")
   paymentsAsEarner  Payment[]       @relation("PaymentEarner")
- main
 }
 
-// One row (id=1) holds the limits the admin controls.
+// One row (id = 1) holds the limits the admin controls.
 // The server falls back to the same defaults if this row does not exist yet.
 model PlatformSetting {
   id                     Int      @id @default(1)
@@ -84,8 +71,6 @@ model PlatformSetting {
   goodFactor             Float    @default(0.6)
   fairFactor             Float    @default(0.4)
   platformFeePercent     Float    @default(5.0)
- feature/stall-leaderboard-Faria
-
   sellerReportLimit      Int      @default(3)
   buyerNoShowLimit       Int      @default(3)
   buyerBlockDays         Int      @default(7)
@@ -98,11 +83,6 @@ model PlatformSetting {
   trustWeightMissed      Float    @default(10)
   trustCompletedTarget   Int      @default(20)
   trustAlertThreshold    Float    @default(60)
- feature/stall-leaderboard-Faria
- main
- main
-
- main
   updatedAt              DateTime @updatedAt
   lateFeePerDay          Float    @default(15)
 }
@@ -111,16 +91,12 @@ model FoodListing {
   id           Int      @id @default(autoincrement())
   sellerId     Int
   seller       User     @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+
   name         String
   photoUrl     String?
   price        Float
   quantityCap  Int
   quantityLeft Int
- feature/stall-leaderboard-Faria
-  allergens    String?
-  isHalal      Boolean  @default(false)
-  isVeg        Boolean  @default(false)
-
 
   // MAIN, SNACK, DESSERT, DRINK or OTHER.
   category     String   @default("OTHER")
@@ -137,10 +113,10 @@ model FoodListing {
   // Optional "consume within" notice in hours.
   consumeWithinHours Int?
 
- main
   orderCutoff  DateTime
   pickupStart  DateTime
   pickupEnd    DateTime
+
   status       String   @default("OPEN")
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
@@ -156,26 +132,24 @@ model FoodListing {
 // current price drops by the admin-set percentage every week until it reaches
 // that floor. Every drop is saved in PriceChange so buyers can see the history.
 model BookListing {
-  id                Int           @id @default(autoincrement())
+  id                Int      @id @default(autoincrement())
   sellerId          Int
-  seller            User          @relation(fields: [sellerId], references: [id], onDelete: Cascade)
-  itemType          String        @default("BOOK") // BOOK or OTHER
+  seller            User     @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+
+  itemType          String   @default("BOOK") // BOOK or OTHER
   title             String
   photoUrl          String?
   courseCode        String? // e.g. CSE471, optional
   condition         String // LIKE_NEW, GOOD or FAIR
+
   originalPrice     Float
   suggestedPrice    Float
   askingPrice       Float
   currentPrice      Float
   floorPrice        Float
-  weeklyDropPercent Float         @default(10)
-  nextPriceDropAt   DateTime?
- feature/stall-leaderboard-Faria
-  status            String        @default("OPEN")
-  createdAt         DateTime      @default(now())
-  updatedAt         DateTime      @updatedAt
 
+  weeklyDropPercent Float    @default(10)
+  nextPriceDropAt   DateTime?
   pickupPoint       String?
   reservedById      Int?
   handoverCode      String?
@@ -184,7 +158,6 @@ model BookListing {
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 
- main
   priceChanges      PriceChange[]
 
   @@index([sellerId])
@@ -205,20 +178,6 @@ model PriceChange {
 
 // ---------- Feature: Live Stall Sales & Leaderboard ----------
 model FairStall {
- feature/stall-leaderboard-Faria
-  id        Int         @id @default(autoincrement())
-  fairName  String      @default("Campus Club Fair")
-  clubName  String
-  stallCode String      @unique
-  repId     Int
-  rep       User        @relation("ClubRepStalls", fields: [repId], references: [id], onDelete: Cascade)
-  status    String      @default("ACTIVE")
-  createdAt DateTime    @default(now())
-  updatedAt DateTime    @updatedAt
-  sales     StallSale[]
-
-  @@index([repId])
-
   id            Int         @id @default(autoincrement())
   fairName      String      @default("Campus Club Fair")
   clubName      String
@@ -238,7 +197,6 @@ model FairStall {
   @@index([repId])
   @@index([fairId])
   @@index([applicationId])
- main
 }
 
 model StallSale {
@@ -253,9 +211,6 @@ model StallSale {
   recordedAt  DateTime  @default(now())
 
   @@index([stallId])
- feature/stall-leaderboard-Faria
-}
-
 }
 
 // ---------- Feature: Reports, Dispute Handling & Auto-Blocking ----------
@@ -574,4 +529,3 @@ model Payment {
   @@index([earnerId])
   @@index([status])
 }
- main
