@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CampusBazaar – Group orders</title>
+    <link rel="stylesheet" href="/styles.css" />
+    <link rel="stylesheet" href="/my-features/extra.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <strong class="brand">CampusBazaar</strong>
+      <span class="muted">Group orders</span>
+      <span class="spacer"></span>
+      <span id="who" class="muted"></span>
+      <a href="/my-features">My features</a>
+      <a href="/notifications">Notifications<span id="unread" class="unread-dot hidden"></span></a>
+      <a href="/portal">Portal</a>
+      <button id="logout-btn" class="secondary small" type="button">Log out</button>
+    </header>
+
+    <main class="dash">
+      <p id="message" class="message hidden"></p>
+
+      <section id="not-logged-in" class="panel hidden">
+        <h2>You are not logged in</h2>
+        <p>Log in to use this page.</p>
+        <a class="button" href="/login">Log in</a>
+      </section>
+
+      <section id="wrong-role" class="panel hidden">
+        <h2>Group orders</h2>
+        <p>Log in with a student or club account to use group orders.</p>
+        <a class="button" href="/login">Log in with another account</a>
+      </section>
+
+      <div id="page-body" class="hidden">
+        <section class="panel">
+          <h1>Group &amp; bulk orders</h1>
+          <p class="muted">
+            A hall, club or study group can place <strong>one bulk order</strong>
+            with a single seller. The seller accepts or declines it. A discount
+            set by the admin is applied automatically. Every member sees the
+            confirmed order and the <strong>single handover code</strong>.
+          </p>
+          <p id="rules-text" class="notice"></p>
+        </section>
+
+        <section class="panel">
+          <h2>Create a group</h2>
+          <form id="create-group-form" class="inline-form">
+            <label>
+              Group name
+              <input name="name" type="text" maxlength="60" placeholder="Hall A, Robotics Club..." required />
+            </label>
+            <label>
+              Type
+              <select name="type">
+                <option value="HALL">Hall</option>
+                <option value="CLUB">Club</option>
+                <option value="STUDY_GROUP">Study group</option>
+              </select>
+            </label>
+            <button type="submit">Create group</button>
+          </form>
+        </section>
+
+        <p id="empty-groups" class="muted hidden">You are not in any group yet. Create one above.</p>
+        <div id="groups-list"></div>
+      </div>
+    </main>
+
+    <script src="/my-features/common.js"></script>
+    <script src="/my-features/groups.js"></script>
+  </body>
+</html>

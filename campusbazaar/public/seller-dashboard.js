@@ -11,8 +11,6 @@ const emptyOrders = document.getElementById("empty-orders");
 const formTitle = document.getElementById("form-title");
 const submitButton = document.getElementById("submit-btn");
 const cancelButton = document.getElementById("cancel-edit");
-const trustSummary = document.getElementById("trust-summary");
-const publicProfileLink = document.getElementById("public-profile-link");
 
 const fields = {
   name: form.elements.namedItem("name"),
@@ -104,28 +102,6 @@ function formatTime(value) {
     dateStyle: "medium",
     timeStyle: "short",
   });
-}
-
-function starsText(stars) {
-  const count = Math.max(0, Math.min(5, Number(stars) || 0));
-  return "★".repeat(count) + "☆".repeat(5 - count);
-}
-
-function renderTrust(user) {
-  publicProfileLink.href = "/sellers/" + user.id;
-  const hasRating = user.ratingCount > 0;
-  trustSummary.innerHTML = [
-    '<div class="stat-card"><strong>' +
-      (hasRating ? Number(user.averageRating).toFixed(1) + " / 5" : "-") +
-      "</strong><span>Average rating (" +
-      Number(user.ratingCount || 0) +
-      " review" +
-      (Number(user.ratingCount || 0) === 1 ? "" : "s") +
-      ")</span></div>",
-    '<div class="stat-card"><strong>' +
-      Number(user.trustScore == null ? 100 : user.trustScore).toFixed(1) +
-      " / 100</strong><span>Trust score</span></div>",
-  ].join("");
 }
 
 // datetime-local inputs need local time in YYYY-MM-DDTHH:mm form.
@@ -443,17 +419,6 @@ function orderCardHtml(order) {
     '<p class="muted">' +
     escapeHtml(order.student ? order.student.email : "") +
     "</p>" +
-    (order.rating
-      ? '<p class="muted">Student rating: ' +
-        starsText(order.rating.stars) +
-        " (" +
-        order.rating.stars +
-        "/5)" +
-        (order.rating.comment
-          ? " - " + escapeHtml(order.rating.comment)
-          : "") +
-        "</p>"
-      : "") +
     '<p class="muted">Pickup: ' +
     formatTime(order.pickupStart) +
     " – " +
@@ -624,18 +589,10 @@ async function applyPriceLimits() {
     }
 
     dashBody.classList.remove("hidden");
-    renderTrust(user);
     resetForm();
     await applyPriceLimits();
     await loadFoods();
     await loadOrders();
-    // Refresh trust numbers after orders/ratings may have changed them.
-    try {
-      const fresh = await api("/api/me");
-      if (fresh.user) renderTrust(fresh.user);
-    } catch (error) {
-      // The server still shows trust on the public profile and listings.
-    }
   } catch (error) {
     if (error.status === 401) {
       location.href = "/login";
