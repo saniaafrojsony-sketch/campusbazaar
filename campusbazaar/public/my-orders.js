@@ -65,62 +65,6 @@ function statusClass(status) {
   return "badge-open";
 }
 
-function starsText(stars) {
-  const count = Math.max(0, Math.min(5, Number(stars) || 0));
-  return "★".repeat(count) + "☆".repeat(5 - count);
-}
-
-function sellerTrustText(seller) {
-  if (!seller) return "";
-  const rating =
-    seller.ratingCount > 0
-      ? "★ " + Number(seller.averageRating).toFixed(1) + " (" + seller.ratingCount + ")"
-      : "No ratings yet";
-  const trust =
-    seller.trustScore == null
-      ? ""
-      : " - Trust " + Number(seller.trustScore).toFixed(0) + "/100";
-  return ' <span class="trust-line">' + rating + trust + "</span>";
-}
-
-function ratingBoxHtml(order) {
-  if (order.status !== "COMPLETED") return "";
-
-  if (order.rating) {
-    return (
-      '<div class="rating-box">' +
-      "<strong>Your rating: " +
-      starsText(order.rating.stars) +
-      " (" +
-      order.rating.stars +
-      "/5)</strong>" +
-      (order.rating.comment
-        ? "<p>" + escapeHtml(order.rating.comment) + "</p>"
-        : '<p class="muted">No comment.</p>') +
-      "</div>"
-    );
-  }
-
-  return (
-    '<form class="rating-form" data-rating-form data-id="' +
-    order.id +
-    '">' +
-    '<label>Rate the seller' +
-    '<select name="stars" required>' +
-    '<option value="5">5 stars - Excellent</option>' +
-    '<option value="4">4 stars - Good</option>' +
-    '<option value="3">3 stars - Okay</option>' +
-    '<option value="2">2 stars - Poor</option>' +
-    '<option value="1">1 star - Bad</option>' +
-    "</select></label>" +
-    '<label>Comment (optional)' +
-    '<input name="comment" type="text" maxlength="500" placeholder="How was the food and pickup?" />' +
-    "</label>" +
-    '<button type="submit" class="small">Submit rating</button>' +
-    "</form>"
-  );
-}
-
 // ---------- Cards ----------
 
 function cardHtml(order) {
@@ -177,14 +121,7 @@ function cardHtml(order) {
     formatTime(order.pickupEnd) +
     "</p>" +
     '<p class="muted">Seller: ' +
-    (order.seller
-      ? '<a href="/sellers/' +
-        order.seller.id +
-        '">' +
-        escapeHtml(order.seller.name) +
-        "</a>" +
-        sellerTrustText(order.seller)
-      : "Unknown") +
+    escapeHtml(order.seller ? order.seller.name : "Unknown") +
     "</p>" +
     '<p class="muted">Ordered ' +
     formatTime(order.placedAt) +
@@ -194,7 +131,6 @@ function cardHtml(order) {
         formatTime(order.completedAt) +
         "</p>"
       : "") +
-    ratingBoxHtml(order) +
     cancelButton +
     "</div>" +
     "</article>"
@@ -223,42 +159,6 @@ list.addEventListener("click", async (event) => {
       method: "PATCH",
     });
     showMessage("Order cancelled.", "success");
-    await loadOrders();
-  } catch (error) {
-    if (error.status === 401) {
-      location.href = "/login";
-      return;
-    }
-    showMessage(error.message);
-  } finally {
-    button.disabled = false;
-  }
-});
-
-list.addEventListener("submit", async (event) => {
-  const form = event.target.closest("form[data-rating-form]");
-  if (!form) return;
-  event.preventDefault();
-
-  const data = new FormData(form);
-  const stars = Number(data.get("stars"));
-  const comment = String(data.get("comment") || "").trim();
-  const button = form.querySelector("button");
-
-  hideMessage();
-  button.disabled = true;
-
-  try {
-    const result = await api("/api/orders/" + form.dataset.id + "/rating", {
-      method: "POST",
-      body: JSON.stringify({ stars, comment }),
-    });
-    showMessage(
-      "Rating saved. Seller trust score is now " +
-        result.sellerTrust.trustScore +
-        "/100.",
-      "success",
-    );
     await loadOrders();
   } catch (error) {
     if (error.status === 401) {

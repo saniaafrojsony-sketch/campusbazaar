@@ -85,24 +85,10 @@ Follow these steps in order:
     - Books: http://localhost:3000/books
     - Seller food dashboard: http://localhost:3000/seller/dashboard
     - Seller book listings: http://localhost:3000/seller/books
- feature/admin-dashboard-ratul
     - Admin settings: http://localhost:3000/admin/settings
-    - Admin dashboard: http://localhost:3000/admin/dashboard
-    - Payment authorizer queue: http://localhost:3000/admin/payments
-    - Payments & ledger: http://localhost:3000/payments
-    - Wishlist & Need Board: http://localhost:3000/wishlist
-    - Notifications: http://localhost:3000/notifications
-
-    - Admin settings & seller trust monitor: http://localhost:3000/admin/settings
-    - Fair setup & stall booking calendar: http://localhost:3000/fairs/bookings
- main
     - Club fair leaderboard: http://localhost:3000/fairs/leaderboard
     - Reports & disputes: http://localhost:3000/disputes
     - API health: http://localhost:3000/api/health
-
-    Seller profiles open from any seller name on a food or book listing
-    (`/sellers/:id`). After a food order is completed, rate the seller from
-    **My orders**.
 
 11. Log in as the admin (after step 8):
 
