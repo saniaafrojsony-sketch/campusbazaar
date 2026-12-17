@@ -12,7 +12,7 @@ function normalizeTitle(str) {
 }
 
 function requireAuth(req, res, next) {
-  if (!req.session?.user) {
+  if (!req.session?.user?.id) {
     return res.status(401).json({ error: "Please log in first." });
   }
   next();
@@ -48,7 +48,7 @@ async function detectAndProposeCycles() {
         usedPostIds.add(p1.id);
         usedPostIds.add(p2.id);
 
-        // Top-up = value of item received minus value of item given
+        
         const p1TopUp = roundMoney(p2.haveValue - p1.haveValue);
         const p2TopUp = roundMoney(p1.haveValue - p2.haveValue);
 
@@ -166,13 +166,42 @@ async function detectAndProposeCycles() {
   return createdCycles;
 }
 
-// 1. Post a new swap request ("I have X, I want Y") and auto-run chain matcher
+// 1. List all swap posts and proposed/completed 2-way & 3-way swap cycles
+router.get("/", async (_req, res) => {
+  try {
+    const [posts, cycles] = await Promise.all([
+      prisma.swapPost.findMany({
+        orderBy: { createdAt: "desc" },
+        include: { user: { select: { id: true, name: true } } },
+      }),
+      prisma.swapCycle.findMany({
+        orderBy: { createdAt: "desc" },
+        include: {
+          participants: {
+            orderBy: { id: "asc" },
+            include: { user: { select: { id: true, name: true, email: true } } },
+          },
+        },
+      }),
+    ]);
+
+    res.json({ posts, cycles });
+  } catch (err) {
+    console.error("GET /api/faria/swaps error:", err);
+    res.status(500).json({ error: "Could not load swap data." });
+  }
+});
+
+// 2. Post a new swap request ("I have X, I want Y") and auto-run chain matcher
 router.post("/", requireAuth, async (req, res) => {
   try {
     const haveTitle = String(req.body.haveTitle || "").trim();
     const wantTitle = String(req.body.wantTitle || "").trim();
     const haveValue = Number(req.body.haveValue);
-    const wantValue = Number(req.body.wantValue || haveValue);
+    const wantValue =
+      req.body.wantValue !== undefined && req.body.wantValue !== ""
+        ? Number(req.body.wantValue)
+        : haveValue;
 
     if (haveTitle.length < 2 || wantTitle.length < 2) {
       return res.status(400).json({ error: "Both offered item and wanted item are required." });
@@ -183,28 +212,34 @@ router.post("/", requireAuth, async (req, res) => {
 
     const post = await prisma.swapPost.create({
       data: {
-        userId: req.session.user.id,
+        userId: Number(req.session.user.id),
         haveTitle,
         haveValue: roundMoney(haveValue),
         wantTitle,
-        wantValue: roundMoney(wantValue),
+        wantValue: roundMoney(Number.isFinite(wantValue) && wantValue > 0 ? wantValue : haveValue),
         status: "OPEN",
       },
     });
 
-    const newCycles = await detectAndProposeCycles();
+    let newCycles = [];
+    try {
+      newCycles = await detectAndProposeCycles();
+    } catch (cycleErr) {
+      console.error("Cycle detection warning:", cycleErr);
+    }
+
     res.status(201).json({ post, newCyclesFound: newCycles.length });
   } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: "Could not create swap request." });
+    console.error("POST /api/faria/swaps error:", err);
+    res.status(500).json({ error: err.message || "Could not create swap request." });
   }
 });
 
-// 2. Participant confirms receipt -> swap completes ONLY when every participant confirms
+// 3. Participant confirms receipt -> swap completes ONLY when every participant confirms
 router.patch("/cycles/:cycleId/confirm", requireAuth, async (req, res) => {
   try {
     const cycleId = Number(req.params.cycleId);
-    const userId = req.user.id;
+    const userId = Number(req.session.user.id);
 
     const cycle = await prisma.swapCycle.findUnique({
       where: { id: cycleId },
@@ -251,7 +286,6 @@ router.patch("/cycles/:cycleId/confirm", requireAuth, async (req, res) => {
         data: { status: "COMPLETED" },
       });
 
-      // Log a full transaction receipt notification for every participant
       const chainSummary = updatedParticipants
         .map(
           (p) =>
@@ -283,11 +317,11 @@ router.patch("/cycles/:cycleId/confirm", requireAuth, async (req, res) => {
 
     res.json({ cycleCompleted: allConfirmed });
   } catch (err) {
-    console.error(err);
+    console.error("PATCH /api/faria/swaps/cycles/:cycleId/confirm error:", err);
     res.status(500).json({ error: "Could not confirm swap receipt." });
   }
-  
+
 });
-module.exports = router;
+
 
 module.exports = router;

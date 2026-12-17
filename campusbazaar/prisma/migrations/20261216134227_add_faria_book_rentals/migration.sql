@@ -1,8 +1,8 @@
 -- AlterTable
-ALTER TABLE "PlatformSetting" ADD COLUMN     "lateFeePerDay" DOUBLE PRECISION NOT NULL DEFAULT 15;
+ALTER TABLE "PlatformSetting" ADD COLUMN IF NOT EXISTS "lateFeePerDay" DOUBLE PRECISION NOT NULL DEFAULT 15;
 
 -- CreateTable
-CREATE TABLE "BookRental" (
+CREATE TABLE IF NOT EXISTS "BookRental" (
     "id" SERIAL NOT NULL,
     "bookTitle" TEXT NOT NULL,
     "courseCode" TEXT,
@@ -27,16 +27,14 @@ CREATE TABLE "BookRental" (
 );
 
 -- CreateIndex
-CREATE INDEX "BookRental_ownerId_idx" ON "BookRental"("ownerId");
-
--- CreateIndex
-CREATE INDEX "BookRental_renterId_idx" ON "BookRental"("renterId");
-
--- CreateIndex
-CREATE INDEX "BookRental_status_idx" ON "BookRental"("status");
+CREATE INDEX IF NOT EXISTS "BookRental_ownerId_idx" ON "BookRental"("ownerId");
+CREATE INDEX IF NOT EXISTS "BookRental_renterId_idx" ON "BookRental"("renterId");
+CREATE INDEX IF NOT EXISTS "BookRental_status_idx" ON "BookRental"("status");
 
 -- AddForeignKey
-ALTER TABLE "BookRental" ADD CONSTRAINT "BookRental_ownerId_fkey" FOREIGN KEY ("ownerId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "BookRental" ADD CONSTRAINT "BookRental_renterId_fkey" FOREIGN KEY ("renterId") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+DO $$ BEGIN
+  ALTER TABLE "BookRental" ADD CONSTRAINT "BookRental_ownerId_fkey" FOREIGN KEY ("ownerId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN
+  ALTER TABLE "BookRental" ADD CONSTRAINT "BookRental_renterId_fkey" FOREIGN KEY ("renterId") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
