@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CampusBazaar – Club stalls</title>
+    <link rel="stylesheet" href="/styles.css" />
+    <link rel="stylesheet" href="/my-features/extra.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <strong class="brand">CampusBazaar</strong>
+      <span class="muted">Club stalls</span>
+      <span class="spacer"></span>
+      <span id="who" class="muted"></span>
+      <a href="/my-features">My features</a>
+      <a href="/notifications">Notifications<span id="unread" class="unread-dot hidden"></span></a>
+      <a href="/portal">Portal</a>
+      <button id="logout-btn" class="secondary small" type="button">Log out</button>
+    </header>
+
+    <main class="dash">
+      <p id="message" class="message hidden"></p>
+
+      <section id="not-logged-in" class="panel hidden">
+        <h2>You are not logged in</h2>
+        <p>Log in to use this page.</p>
+        <a class="button" href="/login">Log in</a>
+      </section>
+
+      <section id="wrong-role" class="panel hidden">
+        <h2>Wrong account type</h2>
+        <p>This page is not for your account type.</p>
+        <a class="button" href="/login">Log in with another account</a>
+      </section>
+
+      <div id="page-body" class="hidden">
+        <section class="panel">
+          <h1>Club fair pre-order</h1>
+          <p class="muted">
+            Reserve items from a club stall before the fair. You get a 6-digit
+            pickup code. Show it at the stall, where the club representative
+            verifies it. Quantities update instantly.
+          </p>
+          <p class="muted">
+            Want to run a stall? Register your club on the
+            <a href="/fairs/leaderboard">fair leaderboard page</a>, then manage the menu
+            on <a href="/stall/manage">Manage my stall</a>.
+          </p>
+        </section>
+
+        <section class="panel">
+          <h2>Choose a stall</h2>
+          <div class="inline-form">
+            <label>
+              Club stall
+              <select id="stall-select"></select>
+            </label>
+          </div>
+          <p id="no-stalls" class="muted hidden">No approved club stalls yet.</p>
+        </section>
+
+        <section id="menu-panel" class="panel hidden">
+          <h2 id="menu-title">Menu</h2>
+          <p id="closed-note" class="notice hidden">Pre-orders are closed for this stall.</p>
+          <p id="closes-note" class="muted hidden"></p>
+          <p id="empty-menu" class="muted hidden">This stall has no items yet.</p>
+          <div id="menu-list" class="listing-grid"></div>
+          <div class="form-actions" style="margin-top: 14px">
+            <button type="button" id="reserve-btn">Reserve selected items</button>
+          </div>
+        </section>
+
+        <section class="panel">
+          <h2>My pre-orders</h2>
+          <p id="empty-preorders" class="muted hidden">You have no pre-orders yet.</p>
+          <div id="preorders-list" class="listing-grid"></div>
+        </section>
+      </div>
+    </main>
+
+    <script src="/my-features/common.js"></script>
+    <script src="/my-features/stalls.js"></script>
+  </body>
+</html>
