@@ -671,3 +671,300 @@ button.small {
   letter-spacing: 3px;
   color: var(--accent-dark);
 }
+
+/* ---------- Ratings & trust ---------- */
+
+.trust-line {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.stars {
+  color: #d97706;
+  letter-spacing: 1px;
+}
+
+.rating-box {
+  margin-top: 8px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--page);
+  font-size: 14px;
+}
+
+.rating-box p {
+  margin: 4px 0 0;
+}
+
+.rating-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--page);
+}
+
+.rating-form label,
+.apply-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.rating-form select,
+.rating-form input,
+.apply-form input,
+.table-input {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 14px;
+  background: #fff;
+  color: var(--ink);
+}
+
+.table-input {
+  min-width: 130px;
+}
+
+/* ---------- Admin tables & logs ---------- */
+
+.table-wrap {
+  overflow-x: auto;
+  margin: 10px 0;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 14px;
+}
+
+.data-table th,
+.data-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+
+.data-table th {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.log-item {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+
+.log-body {
+  margin: 4px 0 0;
+  white-space: pre-line;
+}
+
+/* ---------- Fair bookings ---------- */
+
+.apply-form {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.apply-form label {
+  flex: 1;
+}
+
+.fair-apps {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.fair-apps .food-card {
+  border: 0;
+}
+
+.fair-apps .table-wrap {
+  margin: 0;
+}
+
+.panel h3 {
+  margin: 16px 0 6px;
+  font-size: 16px;
+}
+
+.panel > h3:first-of-type {
+  margin-top: 8px;
+
+/* ---------- Notifications & bell ---------- */
+
+.notif-bell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.notif-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--danger);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.notif-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.notif-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.notif-card.unread {
+  border-left: 4px solid var(--accent);
+  background: #f8faff;
+}
+
+.notif-card p {
+  margin: 0;
+}
+
+.notif-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.match-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--page);
+  font-size: 13px;
+}
+
+/* ---------- Payment ledger & tables ---------- */
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+.ledger-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 14px;
+}
+
+.ledger-table th,
+.ledger-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+
+.ledger-table thead th {
+  border-bottom: 2px solid var(--line);
+  font-weight: 700;
+}
+
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* ---------- Admin dashboard & settings ---------- */
+
+.settings-subhead {
+  margin: 12px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  font-size: 16px;
+}
+
+.two-col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+
+.ranked-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ranked-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--page);
+}
+
+@media (max-width: 800px) {
+  .two-col {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media print {
+  .no-print,
+  .topbar {
+    display: none !important;
+  }
+
+  body {
+    background: #fff;
+  }
+
+  .dash {
+    max-width: 100%;
+    padding: 0;
+  }
+
+  .panel {
+    border: 0;
+    padding: 8px 0;
+  }
+}

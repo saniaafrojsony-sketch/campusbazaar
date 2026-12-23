@@ -18,6 +18,7 @@ async function api(url, options = {}) {
     ...options,
   });
   const data = await res.json().catch(() => ({}));
+
   if (res.status === 401) {
     location.href = "/login";
     throw new Error("Please log in first.");
@@ -37,6 +38,8 @@ async function loadDisputes() {
     const me = await api("/api/me");
     currentUser = me.user;
     if (!currentUser) {
+      showMessage("Please log in to file or manage reports.");
+
       location.href = "/login";
       return;
     }

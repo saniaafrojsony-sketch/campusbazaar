@@ -17,6 +17,7 @@ const fields = {
   itemType: form.elements.namedItem("itemType"),
   courseCode: form.elements.namedItem("courseCode"),
   condition: form.elements.namedItem("condition"),
+  pickupPoint: form.elements.namedItem("pickupPoint"),
   originalPrice: form.elements.namedItem("originalPrice"),
   askingPrice: form.elements.namedItem("askingPrice"),
   floorPrice: form.elements.namedItem("floorPrice"),
@@ -81,6 +82,7 @@ function conditionLabel(condition) {
 }
 
 function statusLabel(status) {
+  if (status === "RESERVED") return "Reserved";
   return status === "OPEN" ? "Open" : "Closed";
 }
 
@@ -143,6 +145,7 @@ function startEdit(id) {
   fields.itemType.value = book.itemType;
   fields.courseCode.value = book.courseCode || "";
   fields.condition.value = book.condition;
+  if (fields.pickupPoint) fields.pickupPoint.value = book.pickupPoint || "";
   fields.originalPrice.value = book.originalPrice;
   fields.askingPrice.value = book.askingPrice;
   fields.floorPrice.value = book.floorPrice;
@@ -165,6 +168,7 @@ form.addEventListener("submit", async (event) => {
     itemType: fields.itemType.value,
     courseCode: fields.courseCode.value.trim(),
     condition: fields.condition.value,
+    pickupPoint: fields.pickupPoint ? fields.pickupPoint.value.trim() : "",
     originalPrice: Number(fields.originalPrice.value),
     askingPrice: Number(fields.askingPrice.value),
     floorPrice: Number(fields.floorPrice.value),
@@ -233,7 +237,12 @@ function dropText(book) {
 }
 
 function cardHtml(book, showActions) {
-  const statusClass = book.status === "OPEN" ? "open" : "closed";
+  const statusClass =
+    book.status === "OPEN"
+      ? "open"
+      : book.status === "RESERVED"
+      ? "sold-out"
+      : "closed";
 
   const photo = book.photoUrl
     ? '<img class="food-photo" src="' +
@@ -246,6 +255,9 @@ function cardHtml(book, showActions) {
       ? '<span class="tag">' + escapeHtml(book.courseCode) + "</span>"
       : "",
     '<span class="tag">' + conditionLabel(book.condition) + "</span>",
+    book.pickupPoint
+      ? '<span class="tag">Pickup: ' + escapeHtml(book.pickupPoint) + "</span>"
+      : "",
     book.itemType === "OTHER" ? '<span class="tag">Other item</span>' : "",
   ].join("");
 
@@ -303,10 +315,16 @@ function cardHtml(book, showActions) {
 }
 
 function renderBooks() {
-  const active = books.filter((book) => book.status === "OPEN");
-  const history = books.filter((book) => book.status !== "OPEN");
+  const active = books.filter(
+    (book) => book.status === "OPEN" || book.status === "RESERVED"
+  );
+  const history = books.filter(
+    (book) => book.status !== "OPEN" && book.status !== "RESERVED"
+  );
 
-  activeList.innerHTML = active.map((book) => cardHtml(book, true)).join("");
+  activeList.innerHTML = active
+    .map((book) => cardHtml(book, book.status === "OPEN"))
+    .join("");
   historyList.innerHTML = history
     .map((book) => cardHtml(book, false))
     .join("");
