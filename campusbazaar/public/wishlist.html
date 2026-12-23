@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CampusBazaar – Wishlist &amp; Campus Need Board</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <strong class="brand">CampusBazaar</strong>
+      <span class="muted">Wishlist &amp; Need Board</span>
+      <span class="spacer"></span>
+      <span id="who" class="muted"></span>
+      <a href="/books">Browse books</a>
+      <a href="/portal">Portal</a>
+      <button id="logout-btn" class="secondary small" type="button">
+        Log out
+      </button>
+    </header>
+
+    <main class="dash">
+      <p id="message" class="message hidden"></p>
+
+      <section id="not-logged-in" class="panel hidden">
+        <h2>You are not logged in</h2>
+        <p>
+          Log in to save wishlist alerts and post wanted-item requests on the
+          Campus Need Board.
+        </p>
+        <a class="button" href="/login">Log in</a>
+      </section>
+
+      <div id="wishlist-body" class="hidden">
+        <section class="panel">
+          <h1>Book &amp; item wishlist alerts</h1>
+          <p class="muted">
+            Save what you are looking for by keyword, course code and/or max
+            price. Whenever a seller posts a matching listing, you receive an
+            alert automatically.
+          </p>
+
+          <form id="wishlist-form" class="form-grid">
+            <label>
+              Keyword (optional)
+              <input
+                name="keyword"
+                type="text"
+                maxlength="80"
+                placeholder="Algorithms, calculator..."
+              />
+            </label>
+
+            <label>
+              Course code (optional)
+              <input
+                name="courseCode"
+                type="text"
+                maxlength="20"
+                placeholder="CSE471"
+              />
+            </label>
+
+            <label>
+              Max price in BDT (optional)
+              <input
+                name="maxPrice"
+                type="number"
+                min="1"
+                max="100000"
+                step="1"
+                placeholder="500"
+              />
+            </label>
+
+            <div class="span-2 form-actions">
+              <button type="submit" id="save-wish-btn">Add to wishlist</button>
+            </div>
+          </form>
+        </section>
+
+        <section class="panel">
+          <h2>My wishlist &amp; live matches</h2>
+          <p id="empty-wishlist" class="muted hidden">
+            Your wishlist is empty. Add a keyword, course code or max price
+            above.
+          </p>
+          <div id="wishlist-list" class="listing-grid"></div>
+        </section>
+
+        <section class="panel">
+          <h2>Campus Need Board</h2>
+          <p class="muted">
+            Cannot find an item listed yet? Post a wanted request so classmates
+            who own it can reply directly.
+          </p>
+
+          <form id="need-form" class="form-grid">
+            <label>
+              Wanted item title
+              <input
+                name="title"
+                type="text"
+                maxlength="100"
+                placeholder="Discrete Mathematics 8th Ed"
+                required
+              />
+            </label>
+
+            <label>
+              Course code (optional)
+              <input
+                name="courseCode"
+                type="text"
+                maxlength="20"
+                placeholder="CSE230"
+              />
+            </label>
+
+            <label>
+              Max budget in BDT (optional)
+              <input
+                name="maxBudget"
+                type="number"
+                min="1"
+                max="100000"
+                step="1"
+                placeholder="450"
+              />
+            </label>
+
+            <label class="span-2">
+              Details
+              <input
+                name="description"
+                type="text"
+                minlength="5"
+                maxlength="400"
+                placeholder="Clean pages preferred, can pick up at Library gate."
+                required
+              />
+            </label>
+
+            <div class="span-2 form-actions">
+              <button type="submit" id="save-need-btn">
+                Post wanted request
+              </button>
+            </div>
+          </form>
+
+          <div style="margin-top: 18px;">
+            <p id="empty-needs" class="muted hidden">
+              No open requests on the Campus Need Board yet.
+            </p>
+            <div id="needs-list" class="listing-grid"></div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <script src="/bell.js"></script>
+    <script src="/wishlist.js"></script>
+  </body>
+</html>
