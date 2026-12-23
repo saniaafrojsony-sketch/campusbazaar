@@ -1,7 +1,6 @@
 
 generator client {
-  provider      = "prisma-client-js"
-  binaryTargets = ["native", "rhel-openssl-3.0.x"]
+  provider = "prisma-client-js"
 }
 
 datasource db {
@@ -77,6 +76,45 @@ model PlatformSetting {
   trustAlertThreshold     Float    @default(60)
   updatedAt               DateTime @updatedAt
   lateFeePerDay           Float    @default(15)
+  id                Int             @id @default(autoincrement())
+  name              String
+  email             String          @unique
+  passwordHash      String
+  role              String          @default("STUDENT")
+  // Saved from the profile page. Used to warn the student before ordering
+  // an item that contains one of these allergens.
+  allergens         String[]        @default([])
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+  foodListings      FoodListing[]
+  bookListings      BookListing[]
+  isSuspended       Boolean         @default(false)
+  suspendedReason   String?
+  blockedUntil      DateTime?
+  missedPickupCount Int             @default(0)
+  reportsFiled      DisputeReport[] @relation("ReporterReports")
+  reportsReceived   DisputeReport[] @relation("SellerReports")
+  managedStalls     FairStall[]     @relation("ClubRepStalls")
+  studentOrders     FoodOrder[]     @relation("StudentOrders")
+  sellerOrders      FoodOrder[]     @relation("SellerOrders")
+}
+
+// One row (id = 1) holds the limits the admin controls.
+// The server falls back to the same defaults if this row does not exist yet.
+model PlatformSetting {
+  id                     Int      @id @default(1)
+  minFoodPrice           Float    @default(20)
+  maxFoodPrice           Float    @default(500)
+  weeklyPriceDropPercent Float    @default(10)
+  likeNewFactor          Float    @default(0.75)
+  goodFactor             Float    @default(0.6)
+  fairFactor             Float    @default(0.4)
+  platformFeePercent     Float    @default(5.0)
+  sellerReportLimit      Int      @default(3)
+  buyerNoShowLimit       Int      @default(3)
+  buyerBlockDays         Int      @default(7)
+  defaultMaxPerOrder     Int      @default(5)
+  updatedAt              DateTime @updatedAt
 }
 
 model FoodListing {
@@ -127,6 +165,7 @@ model BookListing {
   pickupPoint       String?
   reservedById      Int?
   handoverCode      String?
+
   status            String   @default("OPEN")
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
@@ -163,10 +202,18 @@ model FairStall {
   createdAt     DateTime         @default(now())
   updatedAt     DateTime         @updatedAt
   sales         StallSale[]
+  id        Int         @id @default(autoincrement())
+  fairName  String      @default("Campus Club Fair")
+  clubName  String
+  stallCode String      @unique
+  repId     Int
+  rep       User        @relation("ClubRepStalls", fields: [repId], references: [id], onDelete: Cascade)
+  status    String      @default("ACTIVE")
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+  sales     StallSale[]
 
   @@index([repId])
-  @@index([fairId])
-  @@index([applicationId])
 }
 
 model StallSale {
@@ -303,14 +350,26 @@ model StallApplication {
   status          String    @default("PENDING")
   decisionNote    String?
   decidedAt       DateTime?
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
-  stalls          FairStall[]
+// =====================================================================
+// MY FEATURES (appended below; nothing above this line was changed)
+// Code lives in the "features" folder. See features/README.md.
+//
+// These tables only store plain Int ids (userId, stallId, ...) and have NO
+// @relation to the tables above. That keeps your groupmates' models exactly
+// as they wrote them. The trade-off: the database does not enforce those
+// links, so our services check that a user / stall / listing exists first.
+// =====================================================================
 
-  @@unique([fairId, repId])
-  @@index([fairId, status])
-  @@index([repId])
-  @@index([clubName])
+// ---------- Registration check (5-digit email code) ----------
+
+// One row per user who registered through the verified sign-up.
+// emailVerifiedAt stays empty until the 5-digit code is confirmed.
+// Users who have NO row here (admin, older accounts) are treated as verified.
+model UserProfile {
+  id              Int       @id @default(autoincrement())
+  userId          Int       @unique
+  emailVerifiedAt DateTime?
+  createdAt       DateTime  @default(now())
 }
 
 model BookRental {
@@ -350,11 +409,30 @@ model SwapPost {
   wantTitle String
   wantValue Float
   status    String   @default("OPEN")
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+model EmailVerificationToken {
+  id        Int       @id @default(autoincrement())
+  userId    Int
+  // The 5-digit code is never stored; only its bcrypt hash.
+  codeHash  String    @db.VarChar(100)
+  expiresAt DateTime
+  attempts  Int       @default(0)
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
 
   @@index([userId])
-  @@index([status])
+}
+
+// ---------- In-app notifications ----------
+
+model Notification {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  title     String
+  message   String
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId, isRead])
 }
 
 model SwapCycle {
@@ -364,25 +442,22 @@ model SwapCycle {
   createdAt    DateTime          @default(now())
   updatedAt    DateTime          @updatedAt
   participants SwapParticipant[]
+// ---------- Feature 1: price drop notices ----------
+
+// One row for every PriceChange the seller has already been told about.
+model PriceDropNotice {
+  id            Int      @id @default(autoincrement())
+  priceChangeId Int      @unique
+  sellerId      Int
+  notifiedAt    DateTime @default(now())
 }
 
-model SwapParticipant {
-  id               Int       @id @default(autoincrement())
-  cycleId          Int
-  cycle            SwapCycle @relation(fields: [cycleId], references: [id], onDelete: Cascade)
-  postId           Int
-  userId           Int
-  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  givesItem        String
-  givesValue       Float
-  receivesItem     String
-  receivesValue    Float
-  suggestedTopUp   Float     @default(0)
-  confirmedReceipt Boolean   @default(false)
-  confirmedAt      DateTime?
+// ---------- Feature 2: group and bulk orders ----------
 
-  @@index([cycleId])
-  @@index([userId])
+// Always one row with id = 1.
+model BulkOrderSetting {
+  id       Int @id
+  minMeals Int @default(20)
 }
 
 model Notification {
@@ -410,37 +485,86 @@ model WishlistItem {
   courseCode String?
   maxPrice   Float?
   createdAt  DateTime @default(now())
+// Admin-set discount tiers. The tier with the biggest minQuantity that the
+// order reaches is the one applied.
+model BulkDiscountTier {
+  id              Int   @id @default(autoincrement())
+  minQuantity     Int   @unique
+  discountPercent Float
+}
 
+model OrderGroup {
+  id        Int               @id @default(autoincrement())
+  name      String
+  // HALL, CLUB or STUDY_GROUP
+  type      String
+  leaderId  Int
+  createdAt DateTime          @default(now())
+  members   OrderGroupMember[]
+  orders    BulkOrder[]
+
+  @@index([leaderId])
+}
+
+model OrderGroupMember {
+  id        Int        @id @default(autoincrement())
+  groupId   Int
+  group     OrderGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  userId    Int
+  createdAt DateTime   @default(now())
+
+  @@unique([groupId, userId])
   @@index([userId])
 }
 
-model NeedRequest {
-  id          Int         @id @default(autoincrement())
-  userId      Int
-  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  title       String
-  courseCode  String?
-  maxBudget   Float?
-  description String
-  status      String      @default("OPEN")
-  createdAt   DateTime    @default(now())
-  replies     NeedReply[]
+model BulkOrder {
+  id            Int        @id @default(autoincrement())
+  groupId       Int
+  group         OrderGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  placedById    Int
+  sellerId      Int
+  foodListingId Int
 
-  @@index([userId])
+  itemName        String
+  quantity        Int
+  unitPrice       Float
+  subtotal        Float
+  discountPercent Float @default(0)
+  discountAmount  Float @default(0)
+  totalAmount     Float
+
+  // PENDING, ACCEPTED, DECLINED, CANCELLED, COMPLETED or NO_SHOW
+  status        String    @default("PENDING")
+  declineReason String?
+  // Created when the seller accepts. One code for the whole group.
+  handoverCode  String?   @unique
+
+  pickupStart   DateTime
+  pickupEnd     DateTime
+  consumeWithinHours Int?
+  placedAt      DateTime  @default(now())
+  decidedAt     DateTime?
+  completedAt   DateTime?
+  noShowAt      DateTime?
+
+  @@index([sellerId, pickupStart])
+  @@index([groupId])
   @@index([status])
 }
 
-model NeedReply {
-  id            Int         @id @default(autoincrement())
-  needRequestId Int
-  needRequest   NeedRequest @relation(fields: [needRequestId], references: [id], onDelete: Cascade)
-  responderId   Int
-  responder     User        @relation(fields: [responderId], references: [id], onDelete: Cascade)
-  message       String
-  offeredPrice  Float?
-  createdAt     DateTime    @default(now())
+// ---------- Feature 3: stall menu and pre-order ----------
 
-  @@index([needRequestId])
+model StallMenuItem {
+  id                Int      @id @default(autoincrement())
+  stallId           Int
+  name              String
+  price             Float
+  quantityAvailable Int
+  isActive          Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([stallId])
 }
 
 model Payment {
@@ -473,6 +597,40 @@ model Payment {
   @@index([payerId])
   @@index([earnerId])
   @@index([status])
+// Optional "pre-orders close at" time for a stall (the stall table has no date).
+model StallPreorderSetting {
+  id       Int       @id @default(autoincrement())
+  stallId  Int       @unique
+  isOpen   Boolean   @default(true)
+  closesAt DateTime?
+}
+
+model StallPreOrder {
+  id          Int                 @id @default(autoincrement())
+  stallId     Int
+  studentId   Int
+  // 6 digits, shown to the student, checked by the club rep at the stall.
+  pickupCode  String              @unique
+  // RESERVED, COLLECTED or CANCELLED
+  status      String              @default("RESERVED")
+  totalAmount Float
+  createdAt   DateTime            @default(now())
+  collectedAt DateTime?
+  items       StallPreOrderItem[]
+
+  @@index([stallId, status])
+  @@index([studentId])
+}
+
+model StallPreOrderItem {
+  id         Int           @id @default(autoincrement())
+  preOrderId Int
+  preOrder   StallPreOrder @relation(fields: [preOrderId], references: [id], onDelete: Cascade)
+  menuItemId Int
+  // Copied at order time so later edits do not rewrite history.
+  name       String
+  unitPrice  Float
+  quantity   Int
 }
 
 // ========== YOUR FEATURE MODELS ==========

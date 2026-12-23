@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CampusBazaar – Verify email</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <main class="auth-page">
+      <div class="auth-card">
+        <h1>CampusBazaar</h1>
+        <p class="subtitle">Verify your email</p>
+        <p class="muted">Type the 5-digit code we sent to your email.</p>
+
+        <form id="verify-form" class="auth-form">
+          <label>
+            Email
+            <input name="email" type="email" autocomplete="email" required />
+          </label>
+          <label>
+            5-digit code
+            <input name="code" type="text" inputmode="numeric" maxlength="5" pattern="[0-9]{5}" required />
+          </label>
+          <button type="submit">Verify</button>
+        </form>
+
+        <p>
+          <button id="resend" type="button" class="secondary small">Send me a new code</button>
+        </p>
+        <p><a href="/login">Back to log in</a></p>
+      </div>
+
+      <p id="message" class="message hidden"></p>
+    </main>
+
+    <script>
+      const form = document.getElementById("verify-form");
+      const message = document.getElementById("message");
+
+      // The link from the register message fills the email for you (?email=...).
+      form.elements.email.value = new URLSearchParams(location.search).get("email") || "";
+
+      async function post(url, body) {
+        const response = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        const data = await response.json().catch(() => ({}));
+
+        message.textContent = data.error || data.message || "Done.";
+        message.className = "message" + (response.ok ? " success" : "");
+        return response.ok;
+      }
+
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const ok = await post("/api/verify-email", {
+          email: form.elements.email.value,
+          code: form.elements.code.value.trim(),
+        });
+        if (ok) setTimeout(() => (location.href = "/login"), 1500);
+      });
+
+      document.getElementById("resend").addEventListener("click", () => {
+        post("/api/resend-code", { email: form.elements.email.value });
+      });
+    </script>
+  </body>
+</html>
