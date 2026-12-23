@@ -105,6 +105,8 @@ function requireAdmin(req, res, next) {
   next();
 }
 
+require("./features")(app)
+
 // ---------- Settings helpers ----------
 
 // Read the single settings row. Falls back to the defaults if it is missing.
@@ -537,6 +539,26 @@ app.get("/fairs/leaderboard", (_req, res) => {
 
 app.get("/disputes", (_req, res) => {
   res.sendFile(path.join(__dirname, "public", "disputes-autoblock.html"));
+});
+
+app.get("/notifications", (_req, res) => {
+  res.sendFile(path.join(__dirname, "public", "notifications.html"));
+});
+
+app.get("/wishlist", (_req, res) => {
+  res.sendFile(path.join(__dirname, "public", "wishlist.html"));
+});
+
+app.get("/payments", (_req, res) => {
+  res.sendFile(path.join(__dirname, "public", "payments.html"));
+});
+
+app.get("/admin/payments", (_req, res) => {
+  res.sendFile(path.join(__dirname, "public", "admin-payments.html"));
+});
+
+app.get("/admin/dashboard", (_req, res) => {
+  res.sendFile(path.join(__dirname, "public", "admin-dashboard.html"));
 });
 
 // ---------- Auth API ----------
