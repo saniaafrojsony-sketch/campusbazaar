@@ -123,6 +123,8 @@ function requireAdmin(req, res, next) {
   next();
 }
 
+require("./features")(app)
+
 // ---------- Settings helpers ----------
 
 // Read the single settings row. Falls back to the defaults if it is missing.
@@ -688,6 +690,10 @@ app.get("/payments", (_req, res) => {
 
 app.get("/admin/payments", (_req, res) => {
   res.sendFile(path.join(__dirname, "public", "admin-payments.html"));
+});
+
+app.get("/admin/dashboard", (_req, res) => {
+  res.sendFile(path.join(__dirname, "public", "admin-dashboard.html"));
 });
 
 // ---------- Auth API ----------

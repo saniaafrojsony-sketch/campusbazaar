@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CampusBazaar – My features</title>
+    <link rel="stylesheet" href="/styles.css" />
+    <link rel="stylesheet" href="/my-features/extra.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <strong class="brand">CampusBazaar</strong>
+      <span class="muted">My features</span>
+      <span class="spacer"></span>
+      <span id="who" class="muted"></span>
+      <a href="/my-features">My features</a>
+      <a href="/notifications">Notifications<span id="unread" class="unread-dot hidden"></span></a>
+      <a href="/portal">Portal</a>
+      <button id="logout-btn" class="secondary small" type="button">Log out</button>
+    </header>
+
+    <main class="dash">
+      <p id="message" class="message hidden"></p>
+
+      <section id="not-logged-in" class="panel hidden">
+        <h2>You are not logged in</h2>
+        <p>Log in to use this page.</p>
+        <a class="button" href="/login">Log in</a>
+      </section>
+
+      <section id="wrong-role" class="panel hidden">
+        <h2>Not allowed</h2>
+        <p></p>
+        <a class="button" href="/login">Log in with another account</a>
+      </section>
+
+      <div id="page-body">
+        <section class="panel">
+          <h1>My features</h1>
+          <p class="muted">Pages for the four features, plus email verification.</p>
+        </section>
+
+        <h2 class="sub-title">1. Course-linked books &amp; price drops</h2>
+        <section class="portal-grid">
+          <a class="portal-card" href="/seller/books"><h3>My book listings</h3><p>Create listings with a course code, condition and suggested price.</p></a>
+          <a class="portal-card" href="/books"><h3>Browse books</h3><p>Search by course code and see the current price.</p></a>
+        </section>
+
+        <h2 class="sub-title">2. Group &amp; bulk orders</h2>
+        <section class="portal-grid">
+          <a class="portal-card" href="/groups"><h3>My groups</h3><p>Create a group, add members, place one bulk order and see the shared code.</p></a>
+          <a class="portal-card" href="/seller/bulk-orders"><h3>Bulk orders (seller)</h3><p>Accept or decline group orders.</p></a>
+          <a class="portal-card" href="/admin/bulk-rules"><h3>Bulk rules (admin)</h3><p>Minimum meals and discount tiers.</p></a>
+        </section>
+
+        <h2 class="sub-title">3. Stall menu &amp; pre-order</h2>
+        <section class="portal-grid">
+          <a class="portal-card" href="/stalls"><h3>Club stalls</h3><p>Reserve items before the fair and get a pickup code.</p></a>
+          <a class="portal-card" href="/stall/manage"><h3>Manage my stall</h3><p>Menu, quantities and code verification for the club representative.</p></a>
+          <a class="portal-card" href="/fairs/leaderboard"><h3>Register a stall</h3><p>Use the leaderboard page to create your club stall first.</p></a>
+        </section>
+
+        <h2 class="sub-title">4. Pickup verification &amp; order management</h2>
+        <section class="portal-grid">
+          <a class="portal-card" href="/seller/today"><h3>Today's orders</h3><p>Time-sorted list, verify the code, mark Completed or No-show.</p></a>
+          <a class="portal-card" href="/seller/dashboard"><h3>Food dashboard</h3><p>Food listings with the "consume within" notice.</p></a>
+        </section>
+
+      </div>
+    </main>
+
+    <script src="/my-features/common.js"></script>
+    <script>
+      // The hub is open to everyone; just show who is logged in.
+      document.getElementById("not-logged-in").remove();
+      document.getElementById("wrong-role").remove();
+      document.getElementById("logout-btn").addEventListener("click", async () => {
+        try { await api("/api/logout", { method: "POST" }); } catch (error) {}
+        location.href = "/login";
+      });
+      api("/api/me").then((data) => {
+        if (data.user) {
+          document.getElementById("who").textContent = data.user.name + " (" + data.user.role.toLowerCase() + ")";
+          loadUnreadCount();
+        }
+      });
+    </script>
+    
+  </body>
+</html>
